@@ -33,19 +33,22 @@ public sealed class DuplexAudioEngine : IDisposable
         _position = mix.StartSample;
 
         _asio = new AsioOut(driverName);
-        _asio.InitRecordAndPlayback(null, _recordChannels, _outputChannels);
-        SampleRate = _asio.SampleRate;
-
-        if (SampleRate != mix.SampleRate)
+        SampleRate = mix.SampleRate;
+        try
+        {
+            // With a null playback provider, NAudio treats the third argument as
+            // the requested record/driver sample rate. Output is written directly
+            // to the ASIO buffers in OnAudioAvailable.
+            _asio.InitRecordAndPlayback(null, _recordChannels, SampleRate);
+            _asio.AudioAvailable += OnAudioAvailable;
+            _asio.Play();
+        }
+        catch
         {
             _asio.Dispose();
             _asio = null;
-            throw new InvalidOperationException(
-                $"ASIO device runs at {SampleRate} Hz but project is {mix.SampleRate} Hz.");
+            throw;
         }
-
-        _asio.AudioAvailable += OnAudioAvailable;
-        _asio.Play();
     }
 
     public void Stop()
@@ -95,3 +98,4 @@ public sealed class DuplexAudioEngine : IDisposable
 
     public void Dispose() => Stop();
 }
+

@@ -20,7 +20,7 @@ v0.1 — Core + CLI. A WPF GUI is planned.
 From this folder, run:
 
 ```text
-dotnet build
+dotnet build src/OneManBand.Cli/OneManBand.Cli.csproj
 dotnet run --project src/OneManBand.Cli -- self-test
 ```
 
@@ -53,3 +53,5 @@ FFmpeg can also be placed at `src/OneManBand.Cli/bin/Debug/net8.0/tools/ffmpeg/f
 3. Choose **File → New repository**. Name it `1ManBand`, choose a location such as your Documents folder, and leave **Initialize this repository with a README** unchecked. Select **Create repository**.
 4. In GitHub Desktop, choose **Repository → Show in Explorer**. Copy everything inside the extracted `OneManBand-GitHub` folder into the new repository folder, including `.gitignore` and the `src` folder. If asked, replace the README with the package's README.
 5. Return to GitHub Desktop. Enter `Prepare 1ManBand v0.1` as the summary, select **Commit to main**, then select **Publish repository**. Choose whether the repository should be public or private.
+
+
