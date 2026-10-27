@@ -1,0 +1,12 @@
+
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.mp4
+*.wav
+*.mp3
+*.raw
+tools/ffmpeg/*.exe
+Projects/

@@ -1,0 +1,97 @@
+
+using System.Runtime.InteropServices;
+using NAudio.Wave;
+using NAudio.Wave.Asio;
+
+namespace OneManBand.Core;
+
+public sealed class DuplexAudioEngine : IDisposable
+{
+    private AsioOut? _asio;
+    private MonitorMix? _mix;
+    private long _position;
+    private float[] _inBuf = Array.Empty<float>();
+    private float[] _outBuf = Array.Empty<float>();
+    private float[] _chanTmp = Array.Empty<float>();
+    private int _recordChannels = 2;
+    private int _outputChannels = 2;
+
+    public Action<float[], int, long>? Captured;
+    public long Position => Interlocked.Read(ref _position);
+    public int SampleRate { get; private set; }
+    public bool IsRunning => _asio != null;
+
+    public static string[] GetDrivers() => AsioOut.GetDriverNames();
+
+    public void Start(string driverName, MonitorMix mix, int recordChannels, int outputChannels)
+    {
+        if (_asio != null) throw new InvalidOperationException("Already running");
+
+        _mix = mix;
+        _recordChannels = Math.Max(1, recordChannels);
+        _outputChannels = Math.Max(2, outputChannels);
+        _position = mix.StartSample;
+
+        _asio = new AsioOut(driverName);
+        _asio.InitRecordAndPlayback(null, _recordChannels, _outputChannels);
+        SampleRate = _asio.SampleRate;
+
+        if (SampleRate != mix.SampleRate)
+        {
+            _asio.Dispose();
+            _asio = null;
+            throw new InvalidOperationException(
+                $"ASIO device runs at {SampleRate} Hz but project is {mix.SampleRate} Hz.");
+        }
+
+        _asio.AudioAvailable += OnAudioAvailable;
+        _asio.Play();
+    }
+
+    public void Stop()
+    {
+        if (_asio == null) return;
+        _asio.AudioAvailable -= OnAudioAvailable;
+        _asio.Stop();
+        _asio.Dispose();
+        _asio = null;
+    }
+
+    private void OnAudioAvailable(object? sender, AsioAudioAvailableEventArgs e)
+    {
+        int frames = e.SamplesPerBuffer;
+        int inCount = frames * _recordChannels;
+        int outCount = frames * _outputChannels;
+        if (_inBuf.Length < inCount) _inBuf = new float[inCount];
+        if (_outBuf.Length < outCount) _outBuf = new float[outCount];
+        if (_chanTmp.Length < frames) _chanTmp = new float[frames];
+
+        e.GetAsInterleavedSamples(_inBuf);
+
+        long pos = Interlocked.Read(ref _position);
+        Captured?.Invoke(_inBuf, frames, pos);
+
+        var mix = _mix!;
+        int ch = mix.Channels;
+        Array.Clear(_outBuf, 0, outCount);
+        for (int i = 0; i < frames; i++)
+        {
+            long mi = pos + i - mix.StartSample;
+            if (mi < 0 || mi >= mix.Length) continue;
+            long src = mi * ch;
+            int dst = i * _outputChannels;
+            int n = Math.Min(ch, _outputChannels);
+            for (int c = 0; c < n; c++) _outBuf[dst + c] = mix.Data[src + c];
+        }
+        Interlocked.Add(ref _position, frames);
+
+        for (int c = 0; c < _outputChannels; c++)
+        {
+            for (int i = 0; i < frames; i++) _chanTmp[i] = _outBuf[i * _outputChannels + c];
+            Marshal.Copy(_chanTmp, 0, e.OutputBuffers[c], frames);
+        }
+        e.WrittenToOutputBuffers = true;
+    }
+
+    public void Dispose() => Stop();
+}
