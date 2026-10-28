@@ -52,9 +52,7 @@ public sealed class MonitorMix
         {
             var tone = SyncTone.Render(sr, p.Sync);
             long tonePos = (long)Math.Round(p.Sync.ToneOffsetInPreRollSec * sr);
-            int toneCh = p.Sync.ToneChannel;
-            if (toneCh < 2 || toneCh + 1 >= ch)
-                throw new InvalidOperationException("Sync tone needs a dedicated pair outside the first two output channels. With the default ToneChannel = 2, set OutputChannels to at least 4.");
+            int toneCh = ch <= 2 ? 0 : ch == 3 ? 2 : Math.Clamp(p.Sync.ToneChannel, 2, ch - 2);
             for (int i = 0; i < tone.Length && tonePos + i < total; i++)
             {
                 data[(tonePos + i) * ch + toneCh] += tone[i];
@@ -79,5 +77,4 @@ public sealed class MonitorMix
         return buf;
     }
 }
-
 

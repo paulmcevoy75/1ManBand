@@ -146,7 +146,7 @@ static double GetAudioDuration(Take t)
     if (!t.HasAudio) return 0;
     try
     {
-        using var reader = new NAudio.Wave.AudioFileReader(t.AudioPath!);
+        using var reader = new NAudio.Wave.WaveFileReader(t.AudioPath!);
         return reader.TotalTime.TotalSeconds;
     }
     catch { return 0; }
@@ -205,5 +205,4 @@ static int CmdSelfTest()
     Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} failure(s).");
     return failures == 0 ? 0 : 1;
 }
-
 

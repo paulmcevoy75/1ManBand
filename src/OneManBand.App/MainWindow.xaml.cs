@@ -1,0 +1,457 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Win32;
+using OneManBand.Core;
+using NAudio.Wave;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace OneManBand.App;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<VideoChoice> _videoChoices = new();
+    private Project? _project;
+    private RecordingSession? _recording;
+    private VideoChoice? _manualGuide;
+    private bool _updatingDevices;
+    private bool _busy;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        GuideVideoBox.ItemsSource = _videoChoices;
+        GuideVideoBox.DisplayMemberPath = nameof(VideoChoice.Label);
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            DriverBox.ItemsSource = DuplexAudioEngine.GetDrivers();
+            if (DriverBox.Items.Count > 0) DriverBox.SelectedIndex = 0;
+            else DeviceStatusText.Text = "No ASIO interface found";
+        }
+        catch (Exception ex)
+        {
+            DeviceStatusText.Text = "Could not read ASIO devices";
+            FooterText.Text = ex.Message;
+        }
+        SetButtons();
+    }
+
+    private void NewProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Choose where to save the new project",
+            FileName = "project.json",
+            DefaultExt = ".json",
+            Filter = "1ManBand project (project.json)|project.json",
+            OverwritePrompt = false,
+            CheckPathExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        string folder = Path.GetDirectoryName(dialog.FileName)!;
+        if (File.Exists(Path.Combine(folder, "project.json")))
+        {
+            MessageBox.Show("That folder already contains a project. Use Open Project instead.", "Project already exists", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var project = Project.Create(folder, new DirectoryInfo(folder).Name);
+        project.Takes.Add(new Take { Index = 1, Label = "Take 1 · Main part" });
+        project.Save();
+        SetProject(project);
+    }
+
+    private void OpenProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open a 1ManBand project",
+            FileName = "project.json",
+            Filter = "1ManBand project (project.json)|project.json|JSON files (*.json)|*.json"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var project = Project.Load(dialog.FileName);
+            if (project.Takes.Count == 0) project.Takes.Add(new Take { Index = 1, Label = "Take 1 · Main part" });
+            SetProject(project);
+        }
+        catch (Exception ex) { ShowError("Could not open project", ex); }
+    }
+
+    private void SetProject(Project project)
+    {
+        if (_recording?.IsRecording == true) _recording.Stop();
+        _recording?.Dispose();
+        _project = project;
+        _recording = new RecordingSession(project);
+        _recording.Log += message => Dispatcher.BeginInvoke(() => FooterText.Text = message);
+        ProjectNameText.Text = project.Name;
+        RefreshTakes();
+        RefreshGuideChoices();
+        StatusText.Text = "Project ready. Choose an audio interface to record.";
+        SetButtons();
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null) return;
+        try { _project.Save(); StatusText.Text = "Project saved."; }
+        catch (Exception ex) { ShowError("Could not save project", ex); }
+    }
+
+    private void AddTake_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null) return;
+        int number = _project.Takes.Count + 1;
+        var take = new Take { Index = number, Label = $"Take {number} · New part" };
+        _project.Takes.Add(take);
+        _project.Save();
+        RefreshTakes(take);
+        SetButtons();
+    }
+
+    private void RefreshTakes(Take? select = null)
+    {
+        TakesList.ItemsSource = null;
+        TakesList.ItemsSource = _project?.Takes;
+        if (select != null) TakesList.SelectedItem = select;
+        else if (_project?.Takes.Count > 0) TakesList.SelectedIndex = 0;
+        DurationText.Text = _project == null ? "No project open" : $"{_project.Takes.Count} take(s) · {_project.DurationSec:0} sec";
+        SetButtons();
+    }
+
+    private void TakesList_SelectionChanged(object sender, SelectionChangedEventArgs e) => SetButtons();
+
+    private void DriverBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingDevices || DriverBox.SelectedItem is not string driver) return;
+        try
+        {
+            var counts = DuplexAudioEngine.GetDriverChannelCounts(driver);
+            _updatingDevices = true;
+            InputChannelsBox.ItemsSource = Enumerable.Range(1, Math.Max(1, counts.Inputs)).ToArray();
+            OutputChannelsBox.ItemsSource = Enumerable.Range(2, Math.Max(1, counts.Outputs - 1)).ToArray();
+            if (_project != null)
+            {
+                InputChannelsBox.SelectedItem = Math.Clamp(_project.RecordChannels, 1, Math.Max(1, counts.Inputs));
+                int maxOutputs = Math.Max(2, counts.Outputs);
+                OutputChannelsBox.SelectedItem = Math.Clamp(_project.OutputChannels, 2, maxOutputs);
+            }
+            else
+            {
+                InputChannelsBox.SelectedIndex = 0;
+                OutputChannelsBox.SelectedIndex = Math.Min(2, OutputChannelsBox.Items.Count - 1);
+            }
+            _updatingDevices = false;
+            DeviceStatusText.Text = $"{counts.Inputs} input · {counts.Outputs} output channel(s)";
+            if (counts.Outputs <= 2)
+                FooterText.Text = "Two-output interface: the sync beep will also be heard in the monitor mix.";
+            else
+                FooterText.Text = "Extra outputs are available for a separate sync-tone route.";
+        }
+        catch (Exception ex)
+        {
+            _updatingDevices = false;
+            DeviceStatusText.Text = "Could not open selected interface";
+            FooterText.Text = ex.Message;
+            InputChannelsBox.ItemsSource = new[] { 1, 2 };
+            OutputChannelsBox.ItemsSource = new[] { 2 };
+            InputChannelsBox.SelectedIndex = 1;
+            OutputChannelsBox.SelectedIndex = 0;
+        }
+        SetButtons();
+    }
+
+    private void ChannelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingDevices || _project == null) return;
+        if (InputChannelsBox.SelectedItem is int inputs) _project.RecordChannels = inputs;
+        if (OutputChannelsBox.SelectedItem is int outputs) _project.OutputChannels = outputs;
+    }
+
+    private void Record_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null || _recording == null) return;
+        if (DriverBox.SelectedItem is not string driver)
+        {
+            MessageBox.Show("Choose an audio interface first.", "Audio interface required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (TakesList.SelectedItem is not Take take)
+        {
+            MessageBox.Show("Choose or add a take first.", "Take required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (take.HasAudio)
+        {
+            MessageBox.Show("This take already has a recording. Add a new take before recording again.", "Take already recorded", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (InputChannelsBox.SelectedItem is int inputs) _project.RecordChannels = inputs;
+        if (OutputChannelsBox.SelectedItem is int outputs) _project.OutputChannels = outputs;
+        take.Index = _project.Takes.IndexOf(take) + 1;
+        try
+        {
+            _recording.Start(driver, take, MetronomeBox.IsChecked == true);
+            _ = PlayGuideAfterPreRollAsync();
+            StatusText.Text = $"Recording {take.Label}.";
+            FooterText.Text = "Recording in progress — press Stop when finished.";
+        }
+        catch (Exception ex) { ShowError("Could not start recording", ex); }
+        SetButtons();
+    }
+
+    private void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recording?.IsRecording != true) return;
+        try
+        {
+            _recording.Stop();
+            GuidePlayer.Pause();
+            _project?.Save();
+            RefreshTakes(TakesList.SelectedItem as Take);
+            RefreshGuideChoices();
+            StatusText.Text = "Take saved. Attach its phone video when available, then add the next take.";
+        }
+        catch (Exception ex) { ShowError("Could not finish recording", ex); }
+        SetButtons();
+    }
+
+    private void ChooseGuideVideo_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Choose the video to play as your guide", Filter = "Video files|*.mp4;*.mov;*.m4v;*.avi;*.mkv|All files|*.*" };
+        if (dialog.ShowDialog(this) != true) return;
+        _manualGuide = new VideoChoice(Path.GetFileName(dialog.FileName), dialog.FileName);
+        RefreshGuideChoices(_manualGuide.Path);
+        LoadGuide(_manualGuide.Path);
+    }
+
+    private void AttachTakeVideo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null || TakesList.SelectedItem is not Take take)
+        {
+            MessageBox.Show("Select the take that belongs with this video first.", "Select a take", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dialog = new OpenFileDialog { Title = $"Choose the phone video for {take.Label}", Filter = "Video files|*.mp4;*.mov;*.m4v;*.avi;*.mkv|All files|*.*" };
+        if (dialog.ShowDialog(this) != true) return;
+        take.VideoPath = dialog.FileName;
+        try
+        {
+            _project.Save();
+            RefreshTakes(take);
+            RefreshGuideChoices();
+            StatusText.Text = $"Video attached to {take.Label}.";
+        }
+        catch (Exception ex) { ShowError("Could not attach video", ex); }
+    }
+
+    private void RefreshGuideChoices(string? preferPath = null)
+    {
+        if (_project == null) return;
+        var choices = _project.Takes.Where(t => t.HasVideo).OrderBy(t => t.Index)
+            .Select(t => new VideoChoice($"Take {t.Index} · {t.Label}", t.VideoPath!)).ToList();
+        if (_manualGuide != null && File.Exists(_manualGuide.Path) && choices.All(c => !SamePath(c.Path, _manualGuide.Path)))
+            choices.Add(_manualGuide);
+        _videoChoices.Clear();
+        foreach (var choice in choices) _videoChoices.Add(choice);
+        string? selected = preferPath ?? (GuideVideoBox.SelectedItem as VideoChoice)?.Path;
+        selected ??= _project.Takes.Where(t => t.HasVideo).OrderBy(t => t.Index).FirstOrDefault()?.VideoPath;
+        GuideVideoBox.SelectedItem = _videoChoices.FirstOrDefault(c => SamePath(c.Path, selected));
+        if (GuideVideoBox.SelectedItem is VideoChoice video) LoadGuide(video.Path);
+        else if (_videoChoices.Count == 0) LoadGuide(null);
+    }
+
+    private void GuideVideoBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GuideVideoBox.SelectedItem is VideoChoice choice) LoadGuide(choice.Path);
+    }
+
+    private void LoadGuide(string? path)
+    {
+        try
+        {
+            GuidePlayer.Stop();
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                GuidePlayer.Source = null;
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+                GuideLabel.Text = "Guide video";
+                return;
+            }
+            GuidePlayer.Source = new Uri(Path.GetFullPath(path), UriKind.Absolute);
+            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+            GuideLabel.Text = $"Guide · {Path.GetFileName(path)}";
+        }
+        catch (Exception ex) { FooterText.Text = ex.Message; }
+    }
+
+    private async Task PlayGuideAfterPreRollAsync()
+    {
+        if (GuidePlayer.Source == null || _project == null) return;
+        GuidePlayer.Position = TimeSpan.Zero;
+        await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _project.PreRollSec)));
+        if (_recording?.IsRecording == true) GuidePlayer.Play();
+    }
+
+    private void GuidePlayer_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        if (_recording?.IsRecording == true)
+        {
+            GuidePlayer.Position = TimeSpan.Zero;
+            GuidePlayer.Play();
+        }
+    }
+
+    private void GuidePlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        FooterText.Text = $"Windows could not play this guide video: {e.ErrorException?.Message}";
+        PreviewPlaceholder.Text = "This video format could not be previewed. You can still attach it and sync later.";
+        PreviewPlaceholder.Visibility = Visibility.Visible;
+    }
+
+    private async void Sync_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null) return;
+        var project = _project;
+        if (!project.Takes.Any(t => t.HasVideo))
+        {
+            MessageBox.Show("Attach at least one phone video to a take before syncing.", "No videos attached", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        SetBusy(true);
+        try
+        {
+            await Task.Run(() => SyncProject(project));
+            RefreshTakes(TakesList.SelectedItem as Take);
+            StatusText.Text = "Sync complete. The project has been saved.";
+        }
+        catch (Exception ex) { ShowError("Sync failed", ex); }
+        finally { SetBusy(false); }
+    }
+
+    private void SyncProject(Project project)
+    {
+        var cameraAudio = new Dictionary<Guid, float[]>();
+        foreach (var take in project.Takes.Where(t => t.HasVideo))
+        {
+            LogFromWorker($"Reading video for take {take.Index}…");
+            var mono = Ffmpeg.ExtractMono(take.VideoPath!, project.CacheFolder, project.SampleRate, LogFromWorker);
+            cameraAudio[take.Id] = mono;
+            var result = SyncDetector.Detect(mono, project.SampleRate, project.Sync);
+            if (!result.Found) { LogFromWorker($"Take {take.Index}: sync tone not found."); continue; }
+            take.ToneInVideoSec = result.ToneTimeSec;
+            take.ToneConfidence = result.Confidence;
+            LogFromWorker($"Take {take.Index}: tone at {result.ToneTimeSec:0.000}s.");
+        }
+
+        project.Drift = new DriftCalibration();
+        var calibration = project.Takes.Where(t => t.HasVideo && t.HasAudio && t.ToneInVideoSec.HasValue && cameraAudio.ContainsKey(t.Id))
+            .OrderByDescending(AudioDuration).FirstOrDefault();
+        if (calibration != null)
+        {
+            var companion = WavIO.ReadMono(calibration.AudioPath!, project.SampleRate);
+            var result = DriftEstimator.Calibrate(project, cameraAudio[calibration.Id], companion, LogFromWorker);
+            if (result.Valid)
+            {
+                project.Drift.Speed = result.Speed;
+                project.Drift.Confidence = result.Confidence;
+                project.Drift.SourceTakeId = calibration.Id;
+                LogFromWorker($"Camera drift calibrated: {result.Speed:F8} speed.");
+            }
+            else LogFromWorker($"Drift calibration unavailable: {result.Reason}. Using normal speed.");
+        }
+
+        double speed = project.Drift.Speed;
+        double toneTimeline = -project.PreRollSec + project.Sync.ToneOffsetInPreRollSec;
+        double latency = project.Sync.LatencyCompensationMs / 1000.0;
+        foreach (var take in project.Takes.Where(t => t.ToneInVideoSec.HasValue))
+            take.VideoStartInTimelineSec = toneTimeline - speed * take.ToneInVideoSec!.Value + latency;
+        project.Save();
+    }
+
+    private static double AudioDuration(Take take)
+    {
+        if (!take.HasAudio) return 0;
+        try { using var reader = new WaveFileReader(take.AudioPath!); return reader.TotalTime.TotalSeconds; }
+        catch { return 0; }
+    }
+
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (_project == null) return;
+        var dialog = new SaveFileDialog { Title = "Save split-screen export", FileName = _project.Export.OutputFileName, DefaultExt = ".mp4", Filter = "MP4 video (*.mp4)|*.mp4" };
+        if (dialog.ShowDialog(this) != true) return;
+        var project = _project;
+        SetBusy(true);
+        try
+        {
+            int result = await Task.Run(() => Exporter.Export(project, dialog.FileName, LogFromWorker));
+            if (result != 0) throw new InvalidOperationException($"FFmpeg returned error code {result}. Check that FFmpeg is installed and available on PATH.");
+            StatusText.Text = "Export finished.";
+        }
+        catch (Exception ex) { ShowError("Export failed", ex); }
+        finally { SetBusy(false); }
+    }
+
+    private void LogFromWorker(string message) => Dispatcher.BeginInvoke(() => FooterText.Text = message);
+
+    private static bool SamePath(string a, string? b) => !string.IsNullOrWhiteSpace(b) && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
+    private void SetButtons()
+    {
+        bool projectOpen = _project != null;
+        bool recording = _recording?.IsRecording == true;
+        RecordButton.IsEnabled = projectOpen && !recording && DriverBox.SelectedItem is string && TakesList.SelectedItem is Take take && !take.HasAudio && !_busy;
+        StopButton.IsEnabled = recording;
+        NewProjectButton.IsEnabled = !recording && !_busy;
+        OpenProjectButton.IsEnabled = !recording && !_busy;
+        SaveButton.IsEnabled = projectOpen && !_busy;
+        AddTakeButton.IsEnabled = projectOpen && !recording && !_busy;
+        GuideBrowseButton.IsEnabled = !recording && !_busy;
+        AttachVideoButton.IsEnabled = projectOpen && !recording && !_busy;
+        SyncButton.IsEnabled = projectOpen && !recording && !_busy;
+        ExportButton.IsEnabled = projectOpen && !recording && !_busy;
+        GuideVideoBox.IsEnabled = !recording && !_busy;
+        TakesList.IsEnabled = projectOpen && !recording && !_busy;
+        DriverBox.IsEnabled = !recording && !_busy;
+        InputChannelsBox.IsEnabled = !recording && !_busy;
+        OutputChannelsBox.IsEnabled = !recording && !_busy;
+    }
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        SetButtons();
+        GuideVideoBox.IsEnabled = !busy && _recording?.IsRecording != true;
+    }
+
+    private void ShowError(string title, Exception exception)
+    {
+        StatusText.Text = title;
+        FooterText.Text = exception.Message;
+        MessageBox.Show(exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_recording?.IsRecording == true) _recording.Stop();
+        _recording?.Dispose();
+    }
+
+    private sealed record VideoChoice(string Label, string Path)
+    {
+        public override string ToString() => Label;
+    }
+}
+
+
+
+
+

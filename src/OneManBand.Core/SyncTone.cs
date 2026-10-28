@@ -140,8 +140,9 @@ public static class WavIO
         if (targetRate <= 0) throw new ArgumentOutOfRangeException(nameof(targetRate));
         if (targetChannels <= 0) throw new ArgumentOutOfRangeException(nameof(targetChannels));
 
-        using var reader = new AudioFileReader(path);
-        ISampleProvider source = reader;
+        using var reader = new WaveFileReader(path);
+        ISampleProvider waveSource = reader.ToSampleProvider();
+        ISampleProvider source = waveSource;
         if (source.WaveFormat.SampleRate != targetRate)
             source = new WdlResamplingSampleProvider(source, targetRate);
 

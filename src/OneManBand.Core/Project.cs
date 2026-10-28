@@ -48,6 +48,9 @@ public sealed class Take
 
     public bool HasAudio => !string.IsNullOrWhiteSpace(AudioPath) && File.Exists(AudioPath);
     public bool HasVideo => !string.IsNullOrWhiteSpace(VideoPath) && File.Exists(VideoPath);
+
+    [JsonIgnore]
+    public string StatusText => HasAudio && HasVideo ? "Audio and video attached" : HasAudio ? "Audio recorded · add camera video" : HasVideo ? "Video attached · no audio" : "Not recorded";
 }
 
 public sealed class DriftCalibration

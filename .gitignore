@@ -10,3 +10,4 @@ obj/
 *.raw
 tools/ffmpeg/*.exe
 Projects/
+publish/

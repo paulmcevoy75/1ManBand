@@ -23,6 +23,12 @@ public sealed class DuplexAudioEngine : IDisposable
 
     public static string[] GetDrivers() => AsioOut.GetDriverNames();
 
+    public static (int Inputs, int Outputs) GetDriverChannelCounts(string driverName)
+    {
+        using var probe = new AsioOut(driverName);
+        return (probe.DriverInputChannelCount, probe.DriverOutputChannelCount);
+    }
+
     public void Start(string driverName, MonitorMix mix, int recordChannels, int outputChannels)
     {
         if (_asio != null) throw new InvalidOperationException("Already running");
@@ -33,9 +39,13 @@ public sealed class DuplexAudioEngine : IDisposable
         _position = mix.StartSample;
 
         _asio = new AsioOut(driverName);
-        SampleRate = mix.SampleRate;
         try
         {
+            if (_recordChannels > _asio.DriverInputChannelCount)
+                throw new InvalidOperationException($"The selected interface has {_asio.DriverInputChannelCount} input channel(s), but {_recordChannels} were requested.");
+            if (_outputChannels > _asio.DriverOutputChannelCount)
+                throw new InvalidOperationException($"The selected interface has {_asio.DriverOutputChannelCount} output channel(s), but {_outputChannels} were requested.");
+            SampleRate = mix.SampleRate;
             // With a null playback provider, NAudio treats the third argument as
             // the requested record/driver sample rate. Output is written directly
             // to the ASIO buffers in OnAudioAvailable.
@@ -64,7 +74,8 @@ public sealed class DuplexAudioEngine : IDisposable
     {
         int frames = e.SamplesPerBuffer;
         int inCount = frames * _recordChannels;
-        int outCount = frames * _outputChannels;
+        int outputBufferChannels = e.OutputBuffers.Length;
+        int outCount = frames * outputBufferChannels;
         if (_inBuf.Length < inCount) _inBuf = new float[inCount];
         if (_outBuf.Length < outCount) _outBuf = new float[outCount];
         if (_chanTmp.Length < frames) _chanTmp = new float[frames];
@@ -75,22 +86,23 @@ public sealed class DuplexAudioEngine : IDisposable
         Captured?.Invoke(_inBuf, frames, pos);
 
         var mix = _mix!;
-        int ch = mix.Channels;
+        int channelsInMix = mix.Channels;
         Array.Clear(_outBuf, 0, outCount);
         for (int i = 0; i < frames; i++)
         {
             long mi = pos + i - mix.StartSample;
             if (mi < 0 || mi >= mix.Length) continue;
-            long src = mi * ch;
-            int dst = i * _outputChannels;
-            int n = Math.Min(ch, _outputChannels);
-            for (int c = 0; c < n; c++) _outBuf[dst + c] = mix.Data[src + c];
+            long src = mi * channelsInMix;
+            int dst = i * outputBufferChannels;
+            int copyChannels = Math.Min(channelsInMix, Math.Min(_outputChannels, outputBufferChannels));
+            for (int c = 0; c < copyChannels; c++) _outBuf[dst + c] = mix.Data[src + c];
         }
         Interlocked.Add(ref _position, frames);
 
-        for (int c = 0; c < _outputChannels; c++)
+        // Write every physical output buffer; channels beyond the configured mix stay silent.
+        for (int c = 0; c < outputBufferChannels; c++)
         {
-            for (int i = 0; i < frames; i++) _chanTmp[i] = _outBuf[i * _outputChannels + c];
+            for (int i = 0; i < frames; i++) _chanTmp[i] = _outBuf[i * outputBufferChannels + c];
             Marshal.Copy(_chanTmp, 0, e.OutputBuffers[c], frames);
         }
         e.WrittenToOutputBuffers = true;

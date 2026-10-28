@@ -64,7 +64,8 @@ public sealed class RecordingSession : IDisposable
 
         if (_current != null)
         {
-            _project.Takes.Add(_current);
+            if (!_project.Takes.Any(t => t.Id == _current.Id))
+                _project.Takes.Add(_current);
             _project.Save();
             Log?.Invoke($"Take {_current.Index} complete.");
         }

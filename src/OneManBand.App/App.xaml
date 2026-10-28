@@ -1,0 +1,24 @@
+<Application x:Class="OneManBand.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+  <Application.Resources>
+    <SolidColorBrush x:Key="WindowBrush" Color="#FF20242A" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#FF292E36" />
+    <SolidColorBrush x:Key="LineBrush" Color="#FF3B424D" />
+    <SolidColorBrush x:Key="TextBrush" Color="#FFF2F4F7" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#FFAAB2BE" />
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource TextBrush}" /></Style>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="3" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Background" Value="#FF343B45" />
+      <Setter Property="BorderBrush" Value="#FF4B5461" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style TargetType="ComboBox"><Setter Property="Padding" Value="7,5" /><Setter Property="Margin" Value="0,4,0,10" /></Style>
+    <Style TargetType="TextBox"><Setter Property="Padding" Value="7,5" /><Setter Property="Margin" Value="0,4,0,10" /></Style>
+  </Application.Resources>
+</Application>
