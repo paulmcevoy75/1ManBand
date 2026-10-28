@@ -11,3 +11,4 @@ obj/
 tools/ffmpeg/*.exe
 Projects/
 publish/
+**/bin-codex/

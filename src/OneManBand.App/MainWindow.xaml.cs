@@ -25,15 +25,16 @@ public partial class MainWindow : Window
         InitializeComponent();
         GuideVideoBox.ItemsSource = _videoChoices;
         GuideVideoBox.DisplayMemberPath = nameof(VideoChoice.Label);
+        AudioSourceBox.SelectedIndex = 0;
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         try
         {
-            DriverBox.ItemsSource = DuplexAudioEngine.GetDrivers();
-            if (DriverBox.Items.Count > 0) DriverBox.SelectedIndex = 0;
-            else DeviceStatusText.Text = "No ASIO interface found";
+            DriverBox.ItemsSource = new[] { "Select an audio interface…" }.Concat(DuplexAudioEngine.GetDrivers()).ToArray();
+            DriverBox.SelectedIndex = 0;
+            DeviceStatusText.Text = "Choose an audio interface, or select phone audio";
         }
         catch (Exception ex)
         {
@@ -127,11 +128,29 @@ public partial class MainWindow : Window
         SetButtons();
     }
 
-    private void TakesList_SelectionChanged(object sender, SelectionChangedEventArgs e) => SetButtons();
+    private void TakesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TakesList.SelectedItem is Take take)
+            AudioSourceBox.SelectedIndex = take.UsePhoneAudio ? 1 : 0;
+        SetButtons();
+    }
+
+    private void AudioSourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TakesList.SelectedItem is Take take && AudioSourceBox.SelectedItem is ComboBoxItem item)
+        {
+            take.UsePhoneAudio = Equals(item.Tag, "phone");
+            if (take.UsePhoneAudio && string.IsNullOrWhiteSpace(take.PhoneAudioPath))
+                StatusText.Text = "Record video on your phone, then attach it to this take to use its audio.";
+            else if (take.UsePhoneAudio)
+                StatusText.Text = "This take will use audio extracted from its phone video.";
+            SetButtons();
+        }
+    }
 
     private void DriverBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingDevices || DriverBox.SelectedItem is not string driver) return;
+        if (_updatingDevices || DriverBox.SelectedItem is not string driver || driver.StartsWith("Select an audio interface", StringComparison.Ordinal)) return;
         try
         {
             var counts = DuplexAudioEngine.GetDriverChannelCounts(driver);
@@ -179,7 +198,12 @@ public partial class MainWindow : Window
     private void Record_Click(object sender, RoutedEventArgs e)
     {
         if (_project == null || _recording == null) return;
-        if (DriverBox.SelectedItem is not string driver)
+        if (AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone"))
+        {
+            MessageBox.Show("Phone-audio mode uses the sound inside your phone video. Record video on your phone, then choose Attach video to selected take.", "Phone audio", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (DriverBox.SelectedItem is not string driver || driver.StartsWith("Select an audio interface", StringComparison.Ordinal))
         {
             MessageBox.Show("Choose an audio interface first.", "Audio interface required", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
@@ -230,10 +254,10 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         _manualGuide = new VideoChoice(Path.GetFileName(dialog.FileName), dialog.FileName);
         RefreshGuideChoices(_manualGuide.Path);
-        LoadGuide(_manualGuide.Path);
+        LoadGuide(_manualGuide?.Path);
     }
 
-    private void AttachTakeVideo_Click(object sender, RoutedEventArgs e)
+    private async void AttachTakeVideo_Click(object sender, RoutedEventArgs e)
     {
         if (_project == null || TakesList.SelectedItem is not Take take)
         {
@@ -243,14 +267,27 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog { Title = $"Choose the phone video for {take.Label}", Filter = "Video files|*.mp4;*.mov;*.m4v;*.avi;*.mkv|All files|*.*" };
         if (dialog.ShowDialog(this) != true) return;
         take.VideoPath = dialog.FileName;
+        bool usePhoneAudio = AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone");
+        take.UsePhoneAudio = usePhoneAudio;
+        SetBusy(true);
         try
         {
+            if (usePhoneAudio)
+            {
+                StatusText.Text = "Extracting audio from the phone video…";
+                string audioPath = Path.Combine(_project.AudioFolder, $"take{take.Index:00}_phone.wav");
+                await Task.Run(() => Ffmpeg.ExtractAudioWav(dialog.FileName, audioPath, _project.SampleRate, LogFromWorker));
+                take.PhoneAudioPath = audioPath;
+            }
             _project.Save();
             RefreshTakes(take);
             RefreshGuideChoices();
-            StatusText.Text = $"Video attached to {take.Label}.";
+            StatusText.Text = usePhoneAudio
+                ? $"Phone video attached. Its audio is now used for {take.Label}."
+                : $"Video attached to {take.Label}.";
         }
         catch (Exception ex) { ShowError("Could not attach video", ex); }
+        finally { SetBusy(false); }
     }
 
     private void RefreshGuideChoices(string? preferPath = null)
@@ -300,7 +337,6 @@ public partial class MainWindow : Window
         await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _project.PreRollSec)));
         if (_recording?.IsRecording == true) GuidePlayer.Play();
     }
-
     private void GuidePlayer_MediaEnded(object sender, RoutedEventArgs e)
     {
         if (_recording?.IsRecording == true)
@@ -409,7 +445,10 @@ public partial class MainWindow : Window
     {
         bool projectOpen = _project != null;
         bool recording = _recording?.IsRecording == true;
-        RecordButton.IsEnabled = projectOpen && !recording && DriverBox.SelectedItem is string && TakesList.SelectedItem is Take take && !take.HasAudio && !_busy;
+        bool phoneAudio = AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone");
+        bool validDriver = DriverBox.SelectedItem is string driver && !driver.StartsWith("Select an audio interface", StringComparison.Ordinal);
+        RecordButton.IsEnabled = projectOpen && !phoneAudio && !recording && validDriver && TakesList.SelectedItem is Take take && !take.HasAudio && !_busy;
+        AttachVideoButton.Content = phoneAudio ? "Attach video and use its audio…" : "Attach video to selected take…";
         StopButton.IsEnabled = recording;
         NewProjectButton.IsEnabled = !recording && !_busy;
         OpenProjectButton.IsEnabled = !recording && !_busy;

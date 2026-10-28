@@ -32,6 +32,8 @@ public sealed class Take
     public string Label { get; set; } = "";
     public string? RecordedAudioPath { get; set; }
     public string? ProcessedAudioPath { get; set; }
+    public string? PhoneAudioPath { get; set; }
+    public bool UsePhoneAudio { get; set; }
     public string? VideoPath { get; set; }
     public bool UseProcessedAudio { get; set; }
     public double GainDb { get; set; } = 0;
@@ -42,15 +44,17 @@ public sealed class Take
 
     [JsonIgnore]
     public string? AudioPath =>
-        UseProcessedAudio && !string.IsNullOrWhiteSpace(ProcessedAudioPath) && File.Exists(ProcessedAudioPath)
-            ? ProcessedAudioPath
-            : RecordedAudioPath;
+        UsePhoneAudio && !string.IsNullOrWhiteSpace(PhoneAudioPath) && File.Exists(PhoneAudioPath)
+            ? PhoneAudioPath
+            : UseProcessedAudio && !string.IsNullOrWhiteSpace(ProcessedAudioPath) && File.Exists(ProcessedAudioPath)
+                ? ProcessedAudioPath
+                : RecordedAudioPath;
 
     public bool HasAudio => !string.IsNullOrWhiteSpace(AudioPath) && File.Exists(AudioPath);
     public bool HasVideo => !string.IsNullOrWhiteSpace(VideoPath) && File.Exists(VideoPath);
 
     [JsonIgnore]
-    public string StatusText => HasAudio && HasVideo ? "Audio and video attached" : HasAudio ? "Audio recorded · add camera video" : HasVideo ? "Video attached · no audio" : "Not recorded";
+    public string StatusText => HasAudio && HasVideo ? (UsePhoneAudio ? "Phone audio and video" : "Interface audio and video") : HasAudio ? "Audio ready · add camera video" : HasVideo ? "Video attached · no audio" : "Not recorded";
 }
 
 public sealed class DriftCalibration

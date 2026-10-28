@@ -25,7 +25,7 @@ dotnet build src/OneManBand.App/OneManBand.App.csproj
 dotnet run --project src/OneManBand.App
 ```
 
-Create or open a project, choose your interface, record Take 1, and attach its phone video. For an overdub, add a take and use the guide-video selector; the first attached video is selected by default and plays after the pre-roll. Stop the take, then attach its phone video.
+Create or open a project. Choose **Audio interface** to record through a computer interface, or **Phone video audio** to record with your phone and attach the video. For an overdub, add a take and use the guide-video selector; the first attached video is selected by default and plays after the pre-roll. Stop the take, then attach its phone video.
 
 ## Command-line tools
 
@@ -37,7 +37,7 @@ dotnet run --project src/OneManBand.Cli -- detect "C:\path\to\phone-video.mp4"
 
 ## Known limits
 
-- The app records audio from the selected ASIO interface. It does not control the phone camera; import the phone clip after recording.
+- Choose either an ASIO interface or phone-video audio for each take. In phone-audio mode, record video on your phone, then attach it; the app extracts its sound. The app does not control the phone camera.
 - Two-output interfaces place the sync beep in the monitor mix. Extra outputs can keep it separate.
 - Live recording still needs to be checked with the target interface and driver.
 - Sync and export require FFmpeg.

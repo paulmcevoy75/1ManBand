@@ -52,5 +52,14 @@ public static class Ffmpeg
         return samples;
     }
 
+    public static string ExtractAudioWav(string videoPath, string outputPath, int sampleRate, Action<string>? log = null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        string args = $"-y -hide_banner -loglevel error -i \"{videoPath}\" -vn -ac 2 -ar {sampleRate} -c:a pcm_f32le \"{outputPath}\"";
+        int rc = Run(args, log, CancellationToken.None);
+        if (rc != 0 || !File.Exists(outputPath))
+            throw new InvalidOperationException($"Could not extract audio from the phone video (FFmpeg exit {rc}).");
+        return outputPath;
+    }
     public static string F(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
 }

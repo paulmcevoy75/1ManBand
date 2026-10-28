@@ -29,7 +29,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <TextBlock Text="Takes" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <ListBox x:Name="TakesList" Height="190" Background="#FF20242A" Foreground="{StaticResource TextBrush}" BorderBrush="{StaticResource LineBrush}" SelectionChanged="TakesList_SelectionChanged">
+            <ListBox x:Name="TakesList" Height="190" Background="#FFFFFFFF" Foreground="#FF20242A" BorderBrush="{StaticResource LineBrush}" SelectionChanged="TakesList_SelectionChanged">
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Margin="3">
@@ -42,6 +42,11 @@
             <Button x:Name="AddTakeButton" Content="＋  Add take" HorizontalAlignment="Left" Click="AddTake_Click"/>
             <Separator Margin="0,14" Background="{StaticResource LineBrush}"/>
             <TextBlock Text="Recording setup" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <TextBlock Text="Audio source" Foreground="{StaticResource MutedBrush}"/>
+            <ComboBox x:Name="AudioSourceBox" SelectionChanged="AudioSourceBox_SelectionChanged">
+              <ComboBoxItem Content="Audio interface (record here)" Tag="interface"/>
+              <ComboBoxItem Content="Phone video audio (attach video)" Tag="phone"/>
+            </ComboBox>
             <TextBlock Text="Audio interface" Foreground="{StaticResource MutedBrush}"/>
             <ComboBox x:Name="DriverBox" SelectionChanged="DriverBox_SelectionChanged"/>
             <TextBlock Text="Input channels to record" Foreground="{StaticResource MutedBrush}"/>
