@@ -46,10 +46,11 @@ public sealed class DuplexAudioEngine : IDisposable
             if (_outputChannels > _asio.DriverOutputChannelCount)
                 throw new InvalidOperationException($"The selected interface has {_asio.DriverOutputChannelCount} output channel(s), but {_outputChannels} were requested.");
             SampleRate = mix.SampleRate;
-            // With a null playback provider, NAudio treats the third argument as
-            // the requested record/driver sample rate. Output is written directly
-            // to the ASIO buffers in OnAudioAvailable.
-            _asio.InitRecordAndPlayback(null, _recordChannels, SampleRate);
+            // NAudio only creates output buffers when it has a playback source, so pass
+            // a silent one with the right channel count and sample rate. The real mix is
+            // written straight into those buffers in OnAudioAvailable.
+            var outputFormat = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, _outputChannels);
+            _asio.InitRecordAndPlayback(new SilenceProvider(outputFormat), _recordChannels, SampleRate);
             _asio.AudioAvailable += OnAudioAvailable;
             _asio.Play();
         }

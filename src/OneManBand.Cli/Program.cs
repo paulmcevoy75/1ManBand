@@ -105,7 +105,7 @@ static int CmdSync(string[] a)
 
     p.Drift = new DriftCalibration();
     var calibTake = p.Takes
-        .Where(t => t.HasVideo && t.HasAudio && t.ToneInVideoSec.HasValue && camAudios.ContainsKey(t.Id))
+        .Where(t => t.HasVideo && t.HasAudio && !t.UsePhoneAudio && t.ToneInVideoSec.HasValue && camAudios.ContainsKey(t.Id))
         .OrderByDescending(GetAudioDuration)
         .FirstOrDefault();
 

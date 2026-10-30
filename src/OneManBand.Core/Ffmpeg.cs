@@ -39,10 +39,14 @@ public static class Ffmpeg
     }
 
     public static float[] ExtractMono(string videoPath, string cacheFolder, int sampleRate, Action<string>? log = null)
+        => ExtractRaw(videoPath, cacheFolder, sampleRate, 1, log);
+
+    // Returns the video's sound as interleaved float samples at the given rate and channel count.
+    public static float[] ExtractRaw(string videoPath, string cacheFolder, int sampleRate, int channels, Action<string>? log = null)
     {
         Directory.CreateDirectory(cacheFolder);
-        string raw = Path.Combine(cacheFolder, Path.GetFileNameWithoutExtension(videoPath) + ".f32.raw");
-        string args = $"-y -hide_banner -loglevel error -i \"{videoPath}\" -vn -ac 1 -ar {sampleRate} -f f32le \"{raw}\"";
+        string raw = Path.Combine(cacheFolder, Path.GetFileNameWithoutExtension(videoPath) + $".{channels}ch.f32.raw");
+        string args = $"-y -hide_banner -loglevel error -i \"{videoPath}\" -vn -ac {channels} -ar {sampleRate} -f f32le \"{raw}\"";
         int rc = Run(args, log, CancellationToken.None);
         if (rc != 0) throw new InvalidOperationException($"ffmpeg audio extraction failed (exit {rc})");
         var bytes = File.ReadAllBytes(raw);
@@ -52,14 +56,5 @@ public static class Ffmpeg
         return samples;
     }
 
-    public static string ExtractAudioWav(string videoPath, string outputPath, int sampleRate, Action<string>? log = null)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-        string args = $"-y -hide_banner -loglevel error -i \"{videoPath}\" -vn -ac 2 -ar {sampleRate} -c:a pcm_f32le \"{outputPath}\"";
-        int rc = Run(args, log, CancellationToken.None);
-        if (rc != 0 || !File.Exists(outputPath))
-            throw new InvalidOperationException($"Could not extract audio from the phone video (FFmpeg exit {rc}).");
-        return outputPath;
-    }
     public static string F(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
 }

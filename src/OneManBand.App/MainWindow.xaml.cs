@@ -198,14 +198,13 @@ public partial class MainWindow : Window
     private void Record_Click(object sender, RoutedEventArgs e)
     {
         if (_project == null || _recording == null) return;
-        if (AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone"))
-        {
-            MessageBox.Show("Phone-audio mode uses the sound inside your phone video. Record video on your phone, then choose Attach video to selected take.", "Phone audio", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
+        bool phoneMode = AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone");
         if (DriverBox.SelectedItem is not string driver || driver.StartsWith("Select an audio interface", StringComparison.Ordinal))
         {
-            MessageBox.Show("Choose an audio interface first.", "Audio interface required", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (phoneMode)
+                MessageBox.Show("To overdub with phone audio, the app still needs an audio interface to play the backing tracks and the sync beep. For a first take with nothing to play along to, just record on your phone and choose Attach video to selected take.", "Phone audio", MessageBoxButton.OK, MessageBoxImage.Information);
+            else
+                MessageBox.Show("Choose an audio interface first.", "Audio interface required", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (TakesList.SelectedItem is not Take take)
@@ -276,15 +275,32 @@ public partial class MainWindow : Window
             {
                 StatusText.Text = "Extracting audio from the phone video…";
                 string audioPath = Path.Combine(_project.AudioFolder, $"take{take.Index:00}_phone.wav");
-                await Task.Run(() => Ffmpeg.ExtractAudioWav(dialog.FileName, audioPath, _project.SampleRate, LogFromWorker));
+                var project = _project;
+                var tone = await Task.Run(() => PhoneAudio.ExtractAligned(project, dialog.FileName, audioPath, LogFromWorker));
                 take.PhoneAudioPath = audioPath;
+                if (tone.Found)
+                {
+                    take.ToneInVideoSec = tone.ToneTimeSec;
+                    take.ToneConfidence = tone.Confidence;
+                    take.VideoStartInTimelineSec = PhoneAudio.TimelineStart(project, tone.ToneTimeSec);
+                }
+                else
+                {
+                    // No beep (e.g. a first take recorded on the phone alone): the video and
+                    // its sound both start at the top of the song.
+                    take.ToneInVideoSec = null;
+                    take.ToneConfidence = null;
+                    take.VideoStartInTimelineSec = 0;
+                }
             }
             _project.Save();
             RefreshTakes(take);
             RefreshGuideChoices();
-            StatusText.Text = usePhoneAudio
-                ? $"Phone video attached. Its audio is now used for {take.Label}."
-                : $"Video attached to {take.Label}.";
+            StatusText.Text = !usePhoneAudio
+                ? $"Video attached to {take.Label}."
+                : take.ToneInVideoSec.HasValue
+                    ? $"Phone video attached and lined up using the sync beep. Its audio is now used for {take.Label}."
+                    : $"Phone video attached, but no sync beep was found, so it is placed at the start of the song. Its audio is now used for {take.Label}.";
         }
         catch (Exception ex) { ShowError("Could not attach video", ex); }
         finally { SetBusy(false); }
@@ -389,7 +405,7 @@ public partial class MainWindow : Window
         }
 
         project.Drift = new DriftCalibration();
-        var calibration = project.Takes.Where(t => t.HasVideo && t.HasAudio && t.ToneInVideoSec.HasValue && cameraAudio.ContainsKey(t.Id))
+        var calibration = project.Takes.Where(t => t.HasVideo && t.HasAudio && !t.UsePhoneAudio && t.ToneInVideoSec.HasValue && cameraAudio.ContainsKey(t.Id))
             .OrderByDescending(AudioDuration).FirstOrDefault();
         if (calibration != null)
         {
