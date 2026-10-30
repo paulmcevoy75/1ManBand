@@ -3,53 +3,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
   <Application.Resources>
-    <SolidColorBrush x:Key="WindowBrush" Color="#FF20242A" />
-    <SolidColorBrush x:Key="PanelBrush" Color="#FF292E36" />
-    <SolidColorBrush x:Key="LineBrush" Color="#FF3B424D" />
-    <SolidColorBrush x:Key="TextBrush" Color="#FFF2F4F7" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#FFAAB2BE" />
-    <Style TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-    </Style>
+    <!-- Standard light Windows look: buttons, boxes and lists keep their normal Windows colours. -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#FFF3F3F3" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="LineBrush" Color="#FFD6D6D6" />
+    <SolidColorBrush x:Key="TextBrush" Color="#FF1B1B1B" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#FF5C6370" />
     <Style TargetType="Button">
-      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Padding" Value="12,6" />
       <Setter Property="Margin" Value="3" />
-      <Setter Property="Foreground" Value="#FF20242A" />
-      <Setter Property="Background" Value="#FFE9EBEF" />
-      <Setter Property="BorderBrush" Value="#FF8A9099" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="MinWidth" Value="80" />
     </Style>
     <Style TargetType="ComboBox">
-      <Setter Property="Padding" Value="7,5" />
+      <Setter Property="Padding" Value="6,4" />
       <Setter Property="Margin" Value="0,4,0,10" />
-      <Setter Property="Foreground" Value="#FF20242A" />
-      <Setter Property="Background" Value="#FFFFFFFF" />
-      <Setter Property="BorderBrush" Value="#FF8A9099" />
-      <Setter Property="ItemContainerStyle">
-        <Setter.Value>
-          <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#FF20242A" />
-            <Setter Property="Background" Value="#FFFFFFFF" />
-            <Setter Property="Padding" Value="7,5" />
-            <Style.Triggers>
-              <Trigger Property="IsHighlighted" Value="True">
-                <Setter Property="Background" Value="#FFCFDDF0" />
-              </Trigger>
-              <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="#FFAFC7E6" />
-              </Trigger>
-            </Style.Triggers>
-          </Style>
-        </Setter.Value>
-      </Setter>
     </Style>
     <Style TargetType="TextBox">
-      <Setter Property="Padding" Value="7,5" />
+      <Setter Property="Padding" Value="6,4" />
       <Setter Property="Margin" Value="0,4,0,10" />
-      <Setter Property="Foreground" Value="#FF20242A" />
-      <Setter Property="Background" Value="#FFFFFFFF" />
-      <Setter Property="BorderBrush" Value="#FF8A9099" />
     </Style>
   </Application.Resources>
 </Application>

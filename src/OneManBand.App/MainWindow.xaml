@@ -19,8 +19,8 @@
     </DockPanel>
     <Border Grid.Row="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,1" Padding="16,8">
       <DockPanel>
-        <TextBlock x:Name="StatusText" Text="Create or open a project to begin" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-        <TextBlock x:Name="DeviceStatusText" Text="No audio device selected" Foreground="{StaticResource MutedBrush}" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+        <TextBlock x:Name="DeviceStatusText" Text="No audio device selected" Foreground="{StaticResource MutedBrush}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        <TextBlock x:Name="StatusText" Text="Create or open a project to begin" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="2">
@@ -29,7 +29,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <TextBlock Text="Takes" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <ListBox x:Name="TakesList" Height="190" Background="#FFFFFFFF" Foreground="#FF20242A" BorderBrush="{StaticResource LineBrush}" SelectionChanged="TakesList_SelectionChanged">
+            <ListBox x:Name="TakesList" Height="190" SelectionChanged="TakesList_SelectionChanged">
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Margin="3">
@@ -53,7 +53,7 @@
             <ComboBox x:Name="InputChannelsBox" SelectionChanged="ChannelBox_SelectionChanged"/>
             <TextBlock Text="Output channels" Foreground="{StaticResource MutedBrush}"/>
             <ComboBox x:Name="OutputChannelsBox" SelectionChanged="ChannelBox_SelectionChanged"/>
-            <CheckBox x:Name="MetronomeBox" Content="Play metronome" Foreground="{StaticResource TextBrush}" Margin="0,4,0,12" IsChecked="True"/>
+            <CheckBox x:Name="MetronomeBox" Content="Play metronome" Margin="0,4,0,12" IsChecked="True"/>
             <TextBlock Text="Guide video (plays during overdub)" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
             <ComboBox x:Name="GuideVideoBox" SelectionChanged="GuideVideoBox_SelectionChanged"/>
             <Button x:Name="GuideBrowseButton" Content="Choose guide video…" HorizontalAlignment="Left" Click="ChooseGuideVideo_Click"/>
@@ -68,22 +68,22 @@
             <MediaElement x:Name="GuidePlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform" IsMuted="True" MediaEnded="GuidePlayer_MediaEnded" MediaFailed="GuidePlayer_MediaFailed"/>
             <TextBlock x:Name="PreviewPlaceholder" Text="Choose a guide video to play during an overdub" Foreground="#FFB9C0C9" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20"/>
             <Border Background="#B0000000" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" CornerRadius="4" Padding="8,4">
-              <TextBlock x:Name="GuideLabel" Text="Guide video" FontSize="12"/>
+              <TextBlock x:Name="GuideLabel" Text="Guide video" FontSize="12" Foreground="White"/>
             </Border>
           </Grid>
         </Border>
         <DockPanel Grid.Row="1" Margin="0,12,0,8">
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-            <Button x:Name="RecordButton" Content="●  Record take" Background="#FFB7353D" Foreground="White" FontWeight="SemiBold" Click="Record_Click" IsEnabled="False"/>
+            <Button x:Name="RecordButton" Content="●  Record take" FontWeight="SemiBold" Click="Record_Click" IsEnabled="False"/>
             <Button x:Name="StopButton" Content="■  Stop" Click="Stop_Click" IsEnabled="False"/>
           </StackPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="SyncButton" Content="Sync takes" Click="Sync_Click"/>
-            <Button x:Name="ExportButton" Content="Export split-screen" Background="#FF287B55" Foreground="White" Click="Export_Click"/>
+            <Button x:Name="ExportButton" Content="Export split-screen" Click="Export_Click"/>
           </StackPanel>
         </DockPanel>
         <StackPanel Grid.Row="2" Margin="0,5,0,0">
-          <DockPanel Margin="0,0,0,5"><TextBlock Text="Timeline" FontWeight="SemiBold"/><TextBlock x:Name="DurationText" Text="No takes yet" Foreground="{StaticResource MutedBrush}" DockPanel.Dock="Right"/></DockPanel>
+          <DockPanel Margin="0,0,0,5"><TextBlock x:Name="DurationText" Text="No takes yet" Foreground="{StaticResource MutedBrush}" DockPanel.Dock="Right"/><TextBlock Text="Timeline" FontWeight="SemiBold"/></DockPanel>
           <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4" Padding="9" Margin="0,2"><TextBlock Text="Audio tracks appear here after recording" Foreground="{StaticResource MutedBrush}"/></Border>
           <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4" Padding="9" Margin="0,2"><TextBlock Text="Camera videos appear here after attaching them to takes" Foreground="{StaticResource MutedBrush}"/></Border>
         </StackPanel>
