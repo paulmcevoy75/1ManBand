@@ -1,0 +1,39 @@
+name: Mac app
+on:
+  push:
+    branches: [main, mac]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: arm64, os: macos-15 }
+          - { arch: x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Self-test
+        run: dotnet run --project src/OneManBand.Cli -- self-test
+      - name: Build the app
+        run: bash installer/mac/build.sh 0.2.0 ${{ matrix.arch }}
+      - name: Open the app and check it
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          mkdir -p "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          ffmpeg -loglevel error -f lavfi -i testsrc=s=640x360:r=30:d=8 -f lavfi -i sine=d=8 -pix_fmt yuv420p take.mp4
+          echo "{\"Name\":\"Demo\",\"Folder\":\"$PWD\",\"Takes\":[{\"Index\":1,\"Label\":\"Take 1\",\"VideoPath\":\"$PWD/take.mp4\",\"VideoStartInTimelineSec\":-1}]}" > project.json
+          "$GITHUB_WORKSPACE/installer/mac/obj/${{ matrix.arch }}/dmg/1ManBand.app/Contents/MacOS/OneManBand.Mac" --smoke-test "$PWD/project.json" "$PWD/window.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 1ManBand-mac-${{ matrix.arch }}
+          path: |
+            installer/mac/bin/*.dmg
+            ${{ runner.temp }}/demo/window.png

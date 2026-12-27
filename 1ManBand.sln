@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{4D254B4B-A50
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OneManBand.App", "src\OneManBand.App\OneManBand.App.csproj", "{93AF8BDD-D6D6-4D98-8C99-5274C10D9462}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OneManBand.Mac", "src\OneManBand.Mac\OneManBand.Mac.csproj", "{551EA3FA-1927-4D6D-96AD-EC923D66A99F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,8 +31,13 @@ Global
 		{93AF8BDD-D6D6-4D98-8C99-5274C10D9462}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{93AF8BDD-D6D6-4D98-8C99-5274C10D9462}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{93AF8BDD-D6D6-4D98-8C99-5274C10D9462}.Release|Any CPU.Build.0 = Release|Any CPU
+		{551EA3FA-1927-4D6D-96AD-EC923D66A99F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{551EA3FA-1927-4D6D-96AD-EC923D66A99F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{551EA3FA-1927-4D6D-96AD-EC923D66A99F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{551EA3FA-1927-4D6D-96AD-EC923D66A99F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{93AF8BDD-D6D6-4D98-8C99-5274C10D9462} = {4D254B4B-A509-41E8-AD63-EA09BFE39260}
+		{551EA3FA-1927-4D6D-96AD-EC923D66A99F} = {4D254B4B-A509-41E8-AD63-EA09BFE39260}
 	EndGlobalSection
 EndGlobal

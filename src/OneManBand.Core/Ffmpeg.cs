@@ -11,8 +11,14 @@ public static class Ffmpeg
 
     private static string Resolve(string exe)
     {
-        string local = Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg", exe + ".exe");
-        return File.Exists(local) ? local : exe;
+        string file = OperatingSystem.IsWindows() ? exe + ".exe" : exe;
+        string local = Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg", file);
+        if (File.Exists(local)) return local;
+        // Mac apps opened from Finder don't get the Terminal's PATH, so look where Homebrew and MacPorts install.
+        if (OperatingSystem.IsMacOS())
+            foreach (var dir in new[] { "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin" })
+                if (File.Exists(Path.Combine(dir, file))) return Path.Combine(dir, file);
+        return exe;
     }
 
     public static bool IsAvailable()

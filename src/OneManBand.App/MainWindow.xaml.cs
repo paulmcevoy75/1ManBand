@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using OneManBand.Core;
-using NAudio.Wave;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -384,59 +383,12 @@ public partial class MainWindow : Window
         SetBusy(true);
         try
         {
-            await Task.Run(() => SyncProject(project));
+            await Task.Run(() => ProjectSync.Run(project, LogFromWorker));
             RefreshTakes(TakesList.SelectedItem as Take);
             StatusText.Text = "Sync complete. The project has been saved.";
         }
         catch (Exception ex) { ShowError("Sync failed", ex); }
         finally { SetBusy(false); }
-    }
-
-    private void SyncProject(Project project)
-    {
-        var cameraAudio = new Dictionary<Guid, float[]>();
-        foreach (var take in project.Takes.Where(t => t.HasVideo))
-        {
-            LogFromWorker($"Reading video for take {take.Index}…");
-            var mono = Ffmpeg.ExtractMono(take.VideoPath!, project.CacheFolder, project.SampleRate, LogFromWorker);
-            cameraAudio[take.Id] = mono;
-            var result = SyncDetector.Detect(mono, project.SampleRate, project.Sync);
-            if (!result.Found) { LogFromWorker($"Take {take.Index}: sync tone not found."); continue; }
-            take.ToneInVideoSec = result.ToneTimeSec;
-            take.ToneConfidence = result.Confidence;
-            LogFromWorker($"Take {take.Index}: tone at {result.ToneTimeSec:0.000}s.");
-        }
-
-        project.Drift = new DriftCalibration();
-        var calibration = project.Takes.Where(t => t.HasVideo && t.HasAudio && !t.UsePhoneAudio && t.ToneInVideoSec.HasValue && cameraAudio.ContainsKey(t.Id))
-            .OrderByDescending(AudioDuration).FirstOrDefault();
-        if (calibration != null)
-        {
-            var companion = WavIO.ReadMono(calibration.AudioPath!, project.SampleRate);
-            var result = DriftEstimator.Calibrate(project, cameraAudio[calibration.Id], companion, LogFromWorker);
-            if (result.Valid)
-            {
-                project.Drift.Speed = result.Speed;
-                project.Drift.Confidence = result.Confidence;
-                project.Drift.SourceTakeId = calibration.Id;
-                LogFromWorker($"Camera drift calibrated: {result.Speed:F8} speed.");
-            }
-            else LogFromWorker($"Drift calibration unavailable: {result.Reason}. Using normal speed.");
-        }
-
-        double speed = project.Drift.Speed;
-        double toneTimeline = -project.PreRollSec + project.Sync.ToneOffsetInPreRollSec;
-        double latency = project.Sync.LatencyCompensationMs / 1000.0;
-        foreach (var take in project.Takes.Where(t => t.ToneInVideoSec.HasValue))
-            take.VideoStartInTimelineSec = toneTimeline - speed * take.ToneInVideoSec!.Value + latency;
-        project.Save();
-    }
-
-    private static double AudioDuration(Take take)
-    {
-        if (!take.HasAudio) return 0;
-        try { using var reader = new WaveFileReader(take.AudioPath!); return reader.TotalTime.TotalSeconds; }
-        catch { return 0; }
     }
 
     private async void Export_Click(object sender, RoutedEventArgs e)

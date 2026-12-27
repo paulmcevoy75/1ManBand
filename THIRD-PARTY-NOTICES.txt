@@ -1,10 +1,17 @@
-Third-party software included in the standalone Windows build:
+Third-party software included in the standalone Windows and Mac builds:
 
 - NAudio (https://github.com/naudio/NAudio): Copyright (c) Mark Heath
 - .NET runtime and WPF (https://github.com/dotnet): Copyright (c) .NET Foundation and Contributors
   (.NET includes further components; see THIRD-PARTY-NOTICES.TXT in the dotnet/runtime repository.)
 
-Both are provided under the MIT License:
+The Mac build also includes:
+
+- Avalonia (https://github.com/AvaloniaUI/Avalonia): Copyright (c) AvaloniaUI OÜ
+- SkiaSharp and HarfBuzzSharp (https://github.com/mono/SkiaSharp): Copyright (c) Xamarin, Inc. and Microsoft Corporation.
+  These contain Skia (BSD 3-Clause, Copyright (c) Google Inc.) and HarfBuzz (Old MIT License).
+- PortAudio (http://www.portaudio.com): Copyright (c) Ross Bencina and Phil Burk
+
+Except where noted, all are provided under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

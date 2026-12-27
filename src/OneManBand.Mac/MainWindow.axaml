@@ -1,0 +1,94 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="using:OneManBand.Core"
+        x:Class="OneManBand.Mac.MainWindow"
+        Title="1ManBand" Width="1240" Height="820" MinWidth="980" MinHeight="650">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <DockPanel Margin="18,13">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button x:Name="NewProjectButton" Content="New project…" Click="NewProject_Click" />
+        <Button x:Name="OpenProjectButton" Content="Open project…" Click="OpenProject_Click" />
+        <Button x:Name="SaveButton" Content="Save" Click="Save_Click" />
+      </StackPanel>
+      <TextBlock Text="1ManBand" FontSize="20" FontWeight="SemiBold" Margin="0,0,18,0" VerticalAlignment="Center" />
+      <TextBlock x:Name="ProjectNameText" Classes="muted" Text="No project open" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="320,*">
+      <Border BorderBrush="#40808080" BorderThickness="0,1,1,1">
+        <ScrollViewer>
+          <StackPanel Margin="16">
+            <TextBlock Classes="heading" Text="Takes" />
+            <ListBox x:Name="TakesList" Height="170" BorderBrush="#40808080" BorderThickness="1" SelectionChanged="TakesList_SelectionChanged">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:Take">
+                  <StackPanel Margin="0,3">
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted" Text="{Binding StatusText}" FontSize="12" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button x:Name="AddTakeButton" Content="Add take" Margin="0,8,0,0" Click="AddTake_Click" />
+            <Separator Margin="0,14" />
+            <TextBlock Classes="heading" Text="Recording setup" />
+            <TextBlock Classes="muted" Text="Sound for this take" />
+            <ComboBox x:Name="AudioSourceBox" SelectedIndex="0" SelectionChanged="AudioSourceBox_SelectionChanged">
+              <ComboBoxItem Content="Microphone or interface" />
+              <ComboBoxItem Content="The phone video's own sound" />
+            </ComboBox>
+            <TextBlock Classes="muted" Text="Record from" />
+            <ComboBox x:Name="InputBox" SelectionChanged="Device_SelectionChanged" />
+            <TextBlock Classes="muted" Text="Input channels" />
+            <ComboBox x:Name="InputChannelsBox" SelectionChanged="Channels_SelectionChanged" />
+            <TextBlock Classes="muted" Text="Listen through" />
+            <ComboBox x:Name="OutputBox" SelectionChanged="Device_SelectionChanged" />
+            <TextBlock Classes="muted" Text="Output channels" />
+            <ComboBox x:Name="OutputChannelsBox" SelectionChanged="Channels_SelectionChanged" />
+            <Button x:Name="RefreshButton" Content="Look for devices again" Click="RefreshDevices_Click" Margin="0,0,0,12" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <StackPanel>
+                <TextBlock Classes="muted" Text="Song length (sec)" />
+                <NumericUpDown x:Name="LengthBox" Minimum="5" Maximum="1200" Increment="10" FormatString="0" Margin="0,4,0,10" ValueChanged="Song_ValueChanged" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="muted" Text="Tempo (BPM)" />
+                <NumericUpDown x:Name="TempoBox" Minimum="30" Maximum="300" Increment="1" FormatString="0.##" Margin="0,4,0,10" ValueChanged="Song_ValueChanged" />
+              </StackPanel>
+            </Grid>
+            <CheckBox x:Name="MetronomeBox" Content="Play metronome" IsChecked="True" Margin="0,0,0,10" />
+            <TextBlock Classes="muted" Text="Guide video (plays while you record)" />
+            <ComboBox x:Name="GuideVideoBox" SelectionChanged="GuideVideoBox_SelectionChanged" />
+            <Button x:Name="GuideBrowseButton" Content="Choose guide video…" Click="ChooseGuideVideo_Click" Margin="0,0,0,8" />
+            <Button x:Name="AttachVideoButton" Content="Attach video to selected take…" Click="AttachTakeVideo_Click" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+      <Grid Grid.Column="1" RowDefinitions="*,Auto,Auto" Margin="18">
+        <Border Background="#101216" CornerRadius="6" ClipToBounds="True">
+          <Panel>
+            <Image x:Name="GuideImage" Stretch="Uniform" />
+            <TextBlock x:Name="PreviewPlaceholder" Text="Choose a guide video to play while you record" Foreground="#B9C0C9" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20" />
+            <Border Background="#B0000000" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" CornerRadius="4" Padding="8,4">
+              <TextBlock x:Name="GuideLabel" Text="Guide video" FontSize="12" Foreground="White" />
+            </Border>
+            <Border x:Name="ClockPanel" Background="#B0000000" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" CornerRadius="4" Padding="10,4" IsVisible="False">
+              <TextBlock x:Name="ClockText" FontSize="20" Foreground="White" FontFeatures="+tnum" />
+            </Border>
+          </Panel>
+        </Border>
+        <DockPanel Grid.Row="1" Margin="0,12">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="SyncButton" Content="Sync takes" Click="Sync_Click" />
+            <Button x:Name="ExportButton" Content="Export split-screen…" Click="Export_Click" ToolTip.Tip="Combines up to 9 takes: 2 or 3 side by side, 4 as 2×2, 5–6 as 3×2, 7–9 as 3×3" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button x:Name="RecordButton" Content="Record take" FontWeight="SemiBold" Click="Record_Click" />
+            <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" />
+          </StackPanel>
+        </DockPanel>
+        <Border Grid.Row="2" Classes="track"><TextBlock x:Name="StatusText" Text="Create or open a project to begin" TextWrapping="Wrap" /></Border>
+      </Grid>
+    </Grid>
+    <TextBlock x:Name="FooterText" Grid.Row="2" Classes="muted" Text="Ready" Margin="16,8" TextTrimming="CharacterEllipsis" />
+  </Grid>
+</Window>
