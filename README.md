@@ -6,7 +6,9 @@ The early Windows interface records audio through an ASIO audio interface, plays
 
 ## Status
 
-Early WPF recording interface. DAW live routing and individual-track export are future features.
+Early and experimental. The code builds and its sync-tone self-test passes, but recording has not yet been confirmed on a real audio interface. Reports of what works and what does not are welcome. See [REVIEW-NOTES.md](REVIEW-NOTES.md) for known problems.
+
+DAW live routing and individual-track export are future features.
 
 ## Requirements
 
@@ -37,12 +39,16 @@ dotnet run --project src/OneManBand.Cli -- detect "C:\path\to\phone-video.mp4"
 
 ## Known limits
 
-- Choose either an ASIO interface or phone-video audio for each take. In phone-audio mode, record video on your phone, then attach it; the app extracts its sound. The app does not control the phone camera.
+- Choose either an ASIO interface or phone-video audio for each take. In phone-audio mode, record video on your phone, then attach it; the app extracts its sound and lines it up using the sync beep. Without a beep, the take is placed at the start of the song. Overdubbing in this mode still needs an ASIO interface to play the backing and beep. The app does not control the phone camera.
 - Two-output interfaces place the sync beep in the monitor mix. Extra outputs can keep it separate.
 - Live recording still needs to be checked with the target interface and driver.
 - Sync and export require FFmpeg.
 
-## Upload changes to GitHub
+## Contributing
 
-In GitHub Desktop, review the changed files, enter a short summary, click **Commit to main**, then click **Push origin**.
+Bug reports and pull requests are welcome. For recording problems, include your Windows version, audio interface, ASIO driver, and input and output channel counts. Please run the self-test before sending a change.
+
+## License
+
+[MIT](LICENSE). The app uses [NAudio](https://github.com/naudio/NAudio), also MIT licensed. FFmpeg is not included; it is a separate program with its own license.
 

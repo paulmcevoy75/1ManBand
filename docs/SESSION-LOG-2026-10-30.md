@@ -16,14 +16,13 @@ are in [REVIEW-NOTES.md](../REVIEW-NOTES.md).
    - Phone-audio takes landing at the wrong time in the song.
    Also made drift calibration skip phone-audio takes.
 3. **Built a standalone Windows app** (a single `OneManBand.App.exe`, no install needed) and uploaded it
-   as a private pre-release: [v0.1-fixes](https://github.com/paulmcevoy75/1ManBand/releases/tag/v0.1-fixes).
+   as a pre-release: [v0.1-fixes](https://github.com/paulmcevoy75/1ManBand/releases/tag/v0.1-fixes).
 4. **Fixed the unreadable white boxes** in the window. All text was being forced to near-white,
    including the text inside the white buttons and drop-downs. Switched to a standard light Windows look.
 
 ## Where things are
 - Code with all fixes: branch `fixes` (`main` is still ChatGPT's original).
 - App download: the v0.1-fixes release (needs FFmpeg installed).
-- Full chat export: saved on Paul's PC in the Downloads folder as `session-export-1793461995500.zip`.
 
 ## Next steps
 1. Download the exe from the release and run it.
