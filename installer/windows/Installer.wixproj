@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- Build with installer/windows/build.ps1, which publishes the app first. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.2.0</Version>
+    <OutputName>1ManBand-$(Version)</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- Expected for an install that only affects the current user. -->
+    <SuppressIces>ICE91</SuppressIces>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>AppVersion=$(Version);PublishDir=$(PublishDir)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

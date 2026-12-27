@@ -202,7 +202,64 @@ static int CmdSelfTest()
         Console.WriteLine($"  {offset,8:0.000}   {snrDb,7:0.0}   {r.ToneTimeSec,10:0.0000}   {errMs,9:0.00}   {r.Confidence:0.00}  {(ok ? "OK" : "FAIL")}");
     }
 
+    failures += RecordingSelfTest();
     Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} failure(s).");
     return failures == 0 ? 0 : 1;
 }
 
+// Records with a pretend interface: takes must not overwrite each other, and a failed start must be retryable.
+static int RecordingSelfTest()
+{
+    string folder = Path.Combine(Path.GetTempPath(), "1manband-" + Guid.NewGuid().ToString("N"));
+    int failures = 0;
+    void Check(string name, bool ok) { if (!ok) failures++; Console.WriteLine($"  {name,-52} {(ok ? "OK" : "FAIL")}"); }
+    Console.WriteLine("\nRecording self-test");
+    try
+    {
+        var p = Project.Create(folder, "test");
+        p.DurationSec = 2; p.PreRollSec = 1;
+        var first = new Take { Index = 1 }; var second = new Take { Index = 2 };
+        p.Takes.Add(first); p.Takes.Add(second);
+        var engine = new FakeEngine { Fail = true };
+        using var session = new RecordingSession(p, engine);
+        try { session.Start("fake", first, true); Check("failed start is reported", false); }
+        catch (InvalidOperationException) { Check("failed start is reported", !first.HasAudio && !session.IsRecording); }
+        engine.Fail = false;
+        session.Start("fake", first, true); engine.Feed(0.25f, 2); session.Stop();
+        session.Start("fake", second, true); engine.Feed(0.5f, 2); session.Stop();
+        Check("takes keep their numbers", first.Index == 1 && second.Index == 2);
+        Check("takes use separate files", first.AudioPath != second.AudioPath);
+        var a = WavIO.ReadMono(first.AudioPath!, p.SampleRate);
+        var b = WavIO.ReadMono(second.AudioPath!, p.SampleRate);
+        Check("pre-roll is left out of the recording", a.Length == p.SampleRate && b.Length == p.SampleRate);
+        Check("each take keeps its own sound", a.All(x => x == 0.25f) && b.All(x => x == 0.5f));
+        var mix = engine.Mix!;
+        int songStart = (int)(-mix.StartSample + 1000) * mix.Channels;
+        Check("earlier take is played back during an overdub", Math.Abs(mix.Data[songStart] - 0.25f) < 1e-6);
+    }
+    finally { try { Directory.Delete(folder, true); } catch { } }
+    return failures;
+}
+
+sealed class FakeEngine : IAudioEngine
+{
+    public bool Fail;
+    public MonitorMix? Mix;
+    private int _channels;
+    public Action<float[], int, long>? Captured { get; set; }
+    public void Start(string driverName, MonitorMix mix, int recordChannels, int outputChannels)
+    {
+        if (Fail) throw new InvalidOperationException("no interface");
+        Mix = mix; _channels = recordChannels;
+    }
+    public void Feed(float value, double seconds)
+    {
+        const int frames = 441;
+        var buffer = new float[frames * _channels];
+        Array.Fill(buffer, value);
+        long pos = Mix!.StartSample, end = pos + (long)(seconds * Mix.SampleRate);
+        for (; pos < end; pos += frames) Captured?.Invoke(buffer, (int)Math.Min(frames, end - pos), pos);
+    }
+    public void Stop() { }
+    public void Dispose() { }
+}

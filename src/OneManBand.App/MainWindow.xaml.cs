@@ -349,8 +349,11 @@ public partial class MainWindow : Window
     private async Task PlayGuideAfterPreRollAsync()
     {
         if (GuidePlayer.Source == null || _project == null) return;
-        GuidePlayer.Position = TimeSpan.Zero;
-        await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _project.PreRollSec)));
+        // The phone usually starts filming before the song does, so skip to where the song begins.
+        string guidePath = GuidePlayer.Source.LocalPath;
+        double videoStart = _project.Takes.FirstOrDefault(t => t.HasVideo && SamePath(t.VideoPath!, guidePath))?.VideoStartInTimelineSec ?? 0;
+        GuidePlayer.Position = TimeSpan.FromSeconds(Math.Max(0, -videoStart));
+        await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _project.PreRollSec + Math.Max(0, videoStart))));
         if (_recording?.IsRecording == true) GuidePlayer.Play();
     }
     private void GuidePlayer_MediaEnded(object sender, RoutedEventArgs e)
@@ -463,7 +466,7 @@ public partial class MainWindow : Window
         bool recording = _recording?.IsRecording == true;
         bool phoneAudio = AudioSourceBox.SelectedItem is ComboBoxItem source && Equals(source.Tag, "phone");
         bool validDriver = DriverBox.SelectedItem is string driver && !driver.StartsWith("Select an audio interface", StringComparison.Ordinal);
-        RecordButton.IsEnabled = projectOpen && !phoneAudio && !recording && validDriver && TakesList.SelectedItem is Take take && !take.HasAudio && !_busy;
+        RecordButton.IsEnabled = projectOpen && !recording && validDriver && TakesList.SelectedItem is Take take && !take.HasAudio && !_busy;
         AttachVideoButton.Content = phoneAudio ? "Attach video and use its audio…" : "Attach video to selected take…";
         StopButton.IsEnabled = recording;
         NewProjectButton.IsEnabled = !recording && !_busy;

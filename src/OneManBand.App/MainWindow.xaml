@@ -79,7 +79,7 @@
           </StackPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="SyncButton" Content="Sync takes" Click="Sync_Click"/>
-            <Button x:Name="ExportButton" Content="Export split-screen" Click="Export_Click"/>
+            <Button x:Name="ExportButton" Content="Export split-screen" ToolTip="Combines up to 9 takes: 2 or 3 side by side, 4 as 2×2, 5–6 as 3×2, 7–9 as 3×3" Click="Export_Click"/>
           </StackPanel>
         </DockPanel>
         <StackPanel Grid.Row="2" Margin="0,5,0,0">

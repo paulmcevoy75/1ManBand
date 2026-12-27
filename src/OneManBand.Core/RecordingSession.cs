@@ -6,7 +6,7 @@ namespace OneManBand.Core;
 public sealed class RecordingSession : IDisposable
 {
     private readonly Project _project;
-    private readonly DuplexAudioEngine _engine = new();
+    private readonly IAudioEngine _engine;
     private WaveFileWriter? _writer;
     private Take? _current;
 
@@ -14,25 +14,41 @@ public sealed class RecordingSession : IDisposable
     public bool IsRecording { get; private set; }
     public event Action<string>? Log;
 
-    public RecordingSession(Project project) => _project = project;
+    public RecordingSession(Project project, IAudioEngine? engine = null)
+    {
+        _project = project;
+        _engine = engine ?? new DuplexAudioEngine();
+    }
 
     public void Start(string driverName, Take newTake, bool metronome)
     {
         if (IsRecording) throw new InvalidOperationException("Already recording");
-        _current = newTake;
-        newTake.Index = _project.Takes.Count + 1;
+        // The take is usually already in the project's list, so number it by its place there.
+        int place = _project.Takes.FindIndex(t => t.Id == newTake.Id);
+        newTake.Index = place >= 0 ? place + 1 : _project.Takes.Count + 1;
         if (string.IsNullOrWhiteSpace(newTake.Label)) newTake.Label = $"Take {newTake.Index}";
 
         var mix = MonitorMix.Build(_project, exclude: null, metronome, includeTone: true);
         string path = _project.NextAudioPath(newTake.Index);
-        newTake.RecordedAudioPath = path;
-        LastAudioPath = path;
-
         _writer = new WaveFileWriter(path,
             WaveFormat.CreateIeeeFloatWaveFormat(_project.SampleRate, _project.RecordChannels));
-
-        _engine.Captured = OnCaptured;
-        _engine.Start(driverName, mix, _project.RecordChannels, _project.OutputChannels);
+        try
+        {
+            _engine.Captured = OnCaptured;
+            _engine.Start(driverName, mix, _project.RecordChannels, _project.OutputChannels);
+        }
+        catch
+        {
+            // Let go of the unused file so the same take can be tried again.
+            _engine.Captured = null;
+            _writer.Dispose();
+            _writer = null;
+            File.Delete(path);
+            throw;
+        }
+        _current = newTake;
+        newTake.RecordedAudioPath = path;
+        LastAudioPath = path;
         IsRecording = true;
         Log?.Invoke($"Recording '{newTake.Label}' to {Path.GetFileName(path)}");
     }

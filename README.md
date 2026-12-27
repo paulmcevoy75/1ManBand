@@ -2,7 +2,7 @@
 
 Windows-native multitrack performance recorder for solo performers.
 
-The early Windows interface records audio through an ASIO audio interface, plays a selected guide video during overdubs, lets you attach the phone video to each take, syncs takes from the recorded tone, and exports a split-screen video.
+The early Windows interface records audio through an ASIO audio interface, plays a selected guide video during overdubs, lets you attach the phone video to each take, syncs takes from the recorded tone, and exports a split-screen video with up to 9 parts.
 
 ## Status
 
@@ -17,6 +17,14 @@ DAW live routing and individual-track export are future features.
 - `ffmpeg.exe` on PATH for video sync and export
 - Phone video is recorded separately and attached to the take afterward
 - Two or more output channels work. With two outputs, the sync beep is audible in the monitor mix. Four or more outputs allow a separate sync-tone pair.
+
+## Build the Windows installer
+
+```text
+powershell -ExecutionPolicy Bypass -File installer/windows/build.ps1 -Version 0.2.0
+```
+
+The `.msi` appears in `installer/windows/bin`. It installs for the current user and needs no administrator password.
 
 ## Build and open the app
 

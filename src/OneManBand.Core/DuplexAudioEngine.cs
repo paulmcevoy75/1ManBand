@@ -5,7 +5,7 @@ using NAudio.Wave.Asio;
 
 namespace OneManBand.Core;
 
-public sealed class DuplexAudioEngine : IDisposable
+public sealed class DuplexAudioEngine : IAudioEngine
 {
     private AsioOut? _asio;
     private MonitorMix? _mix;
@@ -16,7 +16,7 @@ public sealed class DuplexAudioEngine : IDisposable
     private int _recordChannels = 2;
     private int _outputChannels = 2;
 
-    public Action<float[], int, long>? Captured;
+    public Action<float[], int, long>? Captured { get; set; }
     public long Position => Interlocked.Read(ref _position);
     public int SampleRate { get; private set; }
     public bool IsRunning => _asio != null;

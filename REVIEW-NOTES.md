@@ -66,3 +66,11 @@ plays a guide video, syncs phone video using a tone, and exports split-screen vi
 - Phone-audio takes get no drift correction (small: tens of ms at most over a 3-minute song).
 - The phone only hears the beep if it reaches its mic: with a 2-output interface the beep
   is in the headphones, so use speakers on outputs 3-4 or hold the phone near the headphones.
+
+## Fixes in 0.2.0
+- Recording two takes added in advance could make the second overwrite the first. Takes now keep
+  their own number and never reuse an existing file name.
+- A failed start no longer leaves the WAV file locked or marks the take as recorded (item 4 above).
+- Record was still greyed out in phone-audio mode, despite the note above. It is now enabled.
+- The guide video started from the phone's first frame instead of from the start of the song.
+- `self-test` now also checks recording, using a pretend audio interface.

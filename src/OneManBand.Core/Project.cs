@@ -93,7 +93,14 @@ public sealed class Project
         return d;
     }
 
-    public string NextAudioPath(int index) => Path.Combine(AudioFolder, $"take{index:00}.wav");
+    // Never returns a file that already exists, so one take cannot overwrite another.
+    public string NextAudioPath(int index)
+    {
+        string path = Path.Combine(AudioFolder, $"take{index:00}.wav");
+        for (int n = 2; File.Exists(path); n++)
+            path = Path.Combine(AudioFolder, $"take{index:00}-{n}.wav");
+        return path;
+    }
 
     public void Save()
     {

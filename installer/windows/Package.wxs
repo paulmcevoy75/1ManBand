@@ -1,0 +1,32 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Installs for the current user only, so no administrator password is needed. -->
+  <Package Name="1ManBand" Manufacturer="paulmcevoy75" Version="$(AppVersion)" Scope="perUser"
+           UpgradeCode="6B0E7A52-6D0B-4C0E-9C55-0F2B6C7B1A31">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of 1ManBand is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/paulmcevoy75/1ManBand" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <ui:WixUI Id="WixUI_Minimal" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="1ManBand" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main">
+      <Component Id="App" Directory="INSTALLFOLDER" Guid="3D5B1F6E-7C55-4E0C-8D0E-52B8C5B4E7A1">
+        <File Id="AppExe" Name="1ManBand.exe" Source="$(PublishDir)\OneManBand.App.exe" />
+        <File Name="LICENSE.txt" Source="..\..\LICENSE" />
+        <File Source="..\..\THIRD-PARTY-NOTICES.txt" />
+        <Shortcut Name="1ManBand" Directory="ProgramMenuFolder" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Name="1ManBand" Directory="DesktopFolder" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\1ManBand" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>
