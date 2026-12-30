@@ -1,8 +1,12 @@
 # 1ManBand
 
-Windows-native multitrack performance recorder for solo performers.
+Multitrack performance recorder for solo performers, for Windows and (experimentally) Mac.
 
-The early Windows interface records audio through an ASIO audio interface, plays a selected guide video during overdubs, lets you attach the phone video to each take, syncs takes from the recorded tone, and exports a split-screen video with up to 9 parts.
+It records audio through an ASIO audio interface on Windows or Core Audio on a Mac, plays a selected guide video during overdubs, lets you attach the phone video to each take, syncs takes from the recorded tone, and exports a split-screen video with up to 9 parts.
+
+## Download
+
+Get the Windows installer or Mac app from the [latest release](https://github.com/paulmcevoy75/1ManBand/releases/latest). You also need FFmpeg for video; the release page explains how to install it.
 
 ## Status
 
@@ -22,7 +26,7 @@ DAW live routing and individual-track export are future features.
 
 The Mac app (`src/OneManBand.Mac`) shares the recording, sync and export code with Windows and has its own window. It records through Core Audio, so it works with built-in or USB devices, needs no ASIO driver, and corrects for the sound delay the devices report. It has not yet been tried with a real performance.
 
-Build it on a Mac with `bash installer/mac/build.sh 0.3.1 arm64` (use `x64` for Intel Macs), then open the `.dmg` in `installer/mac/bin` and drag 1ManBand to Applications. FFmpeg is needed for video: `brew install ffmpeg`. On Intel Macs Homebrew may compile it from scratch, which can take over an hour; a ready-made `ffmpeg` placed in `/usr/local/bin` also works.
+Ready-made versions are on the release page. To build it yourself on a Mac, use `bash installer/mac/build.sh 0.3.1 arm64` (use `x64` for Intel Macs), then open the `.dmg` in `installer/mac/bin` and drag 1ManBand to Applications. FFmpeg is needed for video: `brew install ffmpeg`. On Intel Macs Homebrew may compile it from scratch, which can take over an hour; a ready-made `ffmpeg` placed in `/usr/local/bin` also works.
 
 The app is not signed with an Apple developer account, so macOS blocks it the first time. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. Allow microphone access when asked, or recordings will be silent.
 
