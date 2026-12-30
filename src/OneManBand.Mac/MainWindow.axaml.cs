@@ -17,6 +17,8 @@ public partial class MainWindow : Window
 
     private readonly GuidePlayer _guide = new();
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly AppSettings _settings = AppSettings.Load();
+    private NewVersion? _newVersion;
     private PortAudioEngine? _engine;
     private RecordingSession? _recording;
     private Project? _project;
@@ -33,6 +35,9 @@ public partial class MainWindow : Window
         Closing += (_, _) => { _clock.Stop(); _guide.Stop(); _recording?.Dispose(); _engine?.Dispose(); };
         LoadDevices();
         SetButtons();
+        VersionItem.Header = $"Version {UpdateCheck.CurrentVersion}";
+        UpdateSetting.IsChecked = _settings.CheckForUpdates;
+        Opened += (_, _) => CheckForUpdates();
     }
 
     // ---- Audio devices
@@ -219,6 +224,7 @@ public partial class MainWindow : Window
             await Task.Run(() => _recording.Start("", take, metronome));
             if (guide != null)
                 _guide.Play(guide.Path, VideoStart(guide.Path), () => _engine.TimelineSeconds, frame => Dispatcher.UIThread.Post(() => ShowGuideFrame(frame)));
+            HideTip();
             StatusText.Text = $"Recording {take.Label}. Press Stop when you have finished.";
             FooterText.Text = $"Sound delay being corrected: {_engine.RoundTripMs:0} ms";
             ClockPanel.IsVisible = true;
@@ -247,6 +253,7 @@ public partial class MainWindow : Window
         try
         {
             var take = _recording!.Stop();
+            TipReminder.CountUse(_settings, DateTime.Now);
             RefreshTakes(take);
             RefreshGuideChoices();
             StatusText.Text = "Take saved. Attach its phone video when you have it, then add the next take.";
@@ -254,6 +261,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { _ = ShowErrorAsync("Could not finish recording", ex.Message); }
         SetButtons();
+        ShowUpdateNote();
     }
 
     // ---- Videos
@@ -389,9 +397,73 @@ public partial class MainWindow : Window
             int result = await Task.Run(() => Exporter.Export(project, path, Log));
             if (result != 0) throw new InvalidOperationException($"FFmpeg stopped with error code {result}.");
             StatusText.Text = $"Export finished: {path}";
+            TipReminder.CountUse(_settings, DateTime.Now);
+            ShowTipIfDue();
         }
         catch (Exception ex) { await ShowErrorAsync("Export failed", Explain(ex)); }
         finally { SetBusy(false); }
+    }
+
+    // ---- Update note and tip card. Both sit in a corner of the guide video, never together and never while recording.
+
+    private async void CheckForUpdates()
+    {
+        _newVersion = await Task.Run(() => UpdateCheck.RunAsync(_settings, DateTime.Now));
+        ShowUpdateNote();
+    }
+
+    private void ShowUpdateNote()
+    {
+        bool show = _newVersion != null && _settings.CheckForUpdates && !Recording && !TipCard.IsVisible;
+        if (show) UpdateText.Text = $"Version {_newVersion!.Version} is available";
+        UpdateCard.IsVisible = show;
+    }
+
+    private void ShowTipIfDue()
+    {
+        if (Recording || !TipReminder.ShouldShow(_settings, DateTime.Now)) return;
+        TipText.Text = TipReminder.Text;
+        TipCard.IsVisible = true;
+        ShowUpdateNote();
+    }
+
+    private void HideTip()
+    {
+        TipCard.IsVisible = false;
+        ShowUpdateNote();
+    }
+
+    private void UpdateDownload_Click(object? sender, RoutedEventArgs e) => OpenPage(_newVersion!.Url);
+
+    private void UpdateClose_Click(object? sender, RoutedEventArgs e)
+    {
+        _newVersion = null; // back the next time the app is opened
+        ShowUpdateNote();
+    }
+
+    private void Tip_Click(object? sender, RoutedEventArgs e)
+    {
+        TipReminder.NeverAgain(_settings);
+        HideTip();
+        OpenPage(TipReminder.Link(int.TryParse((sender as Button)?.Tag as string, out int dollars) ? dollars : null));
+    }
+
+    private void TipLater_Click(object? sender, RoutedEventArgs e) { TipReminder.MaybeLater(_settings, DateTime.Now); HideTip(); }
+    private void TipNever_Click(object? sender, RoutedEventArgs e) { TipReminder.NeverAgain(_settings); HideTip(); }
+    private void Support_Click(object? sender, RoutedEventArgs e) => OpenPage(TipReminder.Link());
+    private void ProjectPage_Click(object? sender, RoutedEventArgs e) => OpenPage("https://github.com/paulmcevoy75/1ManBand");
+
+    private void UpdateSetting_Click(object? sender, RoutedEventArgs e)
+    {
+        _settings.CheckForUpdates = UpdateSetting.IsChecked;
+        _settings.Save();
+        if (_settings.CheckForUpdates) CheckForUpdates(); else ShowUpdateNote();
+    }
+
+    private void OpenPage(string url)
+    {
+        try { UpdateCheck.OpenInBrowser(url); }
+        catch (Exception ex) { FooterText.Text = $"Could not open the web browser: {ex.Message}"; }
     }
 
     // ---- Helpers
@@ -443,6 +515,7 @@ public partial class MainWindow : Window
             SetProject(Project.Load(projectPath));
             for (int i = 0; i < 100 && GuideImage.Source == null; i++) await Task.Delay(100);
             if (GuideImage.Source == null) throw new InvalidOperationException("The guide video did not appear: " + PreviewPlaceholder.Text);
+            ShowTipIfDue();
             await Task.Delay(300);
             using var picture = new RenderTargetBitmap(new PixelSize((int)Bounds.Width, (int)Bounds.Height));
             picture.Render(this);

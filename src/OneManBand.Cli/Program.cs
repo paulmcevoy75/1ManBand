@@ -203,6 +203,7 @@ static int CmdSelfTest()
     }
 
     failures += RecordingSelfTest();
+    failures += ReminderSelfTest();
     Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} failure(s).");
     return failures == 0 ? 0 : 1;
 }
@@ -239,6 +240,67 @@ static int RecordingSelfTest()
     }
     finally { try { Directory.Delete(folder, true); } catch { } }
     return failures;
+}
+
+// Checks the update check against pretend GitHub answers, and when the tip card may appear.
+static int ReminderSelfTest()
+{
+    string folder = Path.Combine(Path.GetTempPath(), "1manband-" + Guid.NewGuid().ToString("N"));
+    int failures = 0;
+    void Check(string name, bool ok) { if (!ok) failures++; Console.WriteLine($"  {name,-52} {(ok ? "OK" : "FAIL")}"); }
+    var day = new DateTime(2026, 1, 1, 12, 0, 0);
+    const string page = "https://github.com/paulmcevoy75/1ManBand/releases";
+    Console.WriteLine("\nUpdate check and tip card self-test");
+    try
+    {
+        NewVersion? Ask(FakeGitHub github, AppSettings? s = null, DateTime? when = null) =>
+            UpdateCheck.RunAsync(s ?? AppSettings.Load(Path.Combine(folder, Guid.NewGuid().ToString("N"))), when ?? day, "0.9.0", github).Result;
+        FakeGitHub Release(string tag, string url = page + "/tag/x") => new() { Body = $$"""{"tag_name":"{{tag}}","html_url":"{{url}}"}""" };
+
+        Check("0.10.0 is newer than 0.9.0", Ask(Release("v0.10.0")) == new NewVersion("0.10.0", page + "/tag/x"));
+        Check("same or older version is ignored", Ask(Release("v0.9.0")) == null && Ask(Release("0.8.9")) == null && Ask(Release("0.9")) == null);
+        Check("odd version names are ignored", Ask(Release("v1.0-fixes")) == null && Ask(Release("latest")) == null);
+        Check("a link to another site is not used", Ask(Release("v1.0.0", "https://example.com/x"))?.Url == page);
+        Check("no release, bad answer or offline stays quiet", Ask(new() { Status = System.Net.HttpStatusCode.NotFound }) == null
+            && Ask(new() { Body = "<html>" }) == null && Ask(new() { Offline = true }) == null);
+        var settings = AppSettings.Load(folder);
+        var once = Release("v1.0.0");
+        Ask(once, settings); var again = Ask(once, AppSettings.Load(folder), day.AddHours(23));
+        Check("asks once a day but remembers the answer", once.Calls == 1 && again != null);
+        Ask(once, settings, day.AddHours(25));
+        Check("asks again the next day", once.Calls == 2);
+        settings.CheckForUpdates = false;
+        Check("switched off means no request", Ask(once, settings, day.AddDays(9)) == null && once.Calls == 2);
+
+        var tip = AppSettings.Load(Path.Combine(folder, "tip"));
+        for (int i = 0; i < 4; i++) { TipReminder.CountUse(tip, day.AddDays(i)); TipReminder.CountUse(tip, day.AddDays(i).AddHours(1)); }
+        bool early = TipReminder.ShouldShow(tip, day.AddDays(4));
+        TipReminder.CountUse(tip, day.AddDays(9));
+        Check("tip card waits for 5 different days", !early && TipReminder.ShouldShow(tip, day.AddDays(9)));
+        TipReminder.MaybeLater(tip, day);
+        Check("maybe later waits 2 months", !TipReminder.ShouldShow(tip, day.AddDays(55)) && TipReminder.ShouldShow(tip, day.AddDays(60)));
+        TipReminder.NeverAgain(tip);
+        Check("don't ask again is remembered", !TipReminder.ShouldShow(AppSettings.Load(Path.Combine(folder, "tip")), day.AddYears(5)));
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "{broken");
+        Check("a damaged settings file is replaced", AppSettings.Load(folder).CheckForUpdates);
+    }
+    finally { try { Directory.Delete(folder, true); } catch { } }
+    return failures;
+}
+
+sealed class FakeGitHub : HttpMessageHandler
+{
+    public string Body = "";
+    public System.Net.HttpStatusCode Status = System.Net.HttpStatusCode.OK;
+    public bool Offline;
+    public int Calls;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        Calls++;
+        if (Offline) throw new HttpRequestException("offline");
+        return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body) });
+    }
+    protected override void Dispose(bool disposing) { }
 }
 
 sealed class FakeEngine : IAudioEngine

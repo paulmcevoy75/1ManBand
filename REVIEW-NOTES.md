@@ -74,5 +74,8 @@ plays a guide video, syncs phone video using a tone, and exports split-screen vi
 - Record was still greyed out in phone-audio mode, despite the note above. It is now enabled.
 - The guide video started from the phone's first frame instead of from the start of the song.
 - `self-test` now also checks recording, using a pretend audio interface.
-- New Mac app with a song length and tempo setting. The Windows window still lacks these, so Windows
-  recordings and exports are always 3 minutes long unless `DurationSec` in project.json is edited.
+- New Mac app (experimental).
+
+## 0.3.0
+- Daily update check, tip card and a Help menu, on Windows and Mac.
+- Song length and tempo can now be set in the Windows window too.

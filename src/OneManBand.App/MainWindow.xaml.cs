@@ -13,11 +13,14 @@ namespace OneManBand.App;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<VideoChoice> _videoChoices = new();
+    private readonly AppSettings _settings = AppSettings.Load();
+    private NewVersion? _newVersion;
     private Project? _project;
     private RecordingSession? _recording;
     private VideoChoice? _manualGuide;
     private bool _updatingDevices;
     private bool _busy;
+    private bool Recording => _recording?.IsRecording == true;
 
     public MainWindow()
     {
@@ -41,6 +44,9 @@ public partial class MainWindow : Window
             FooterText.Text = ex.Message;
         }
         SetButtons();
+        VersionItem.Header = $"Version {UpdateCheck.CurrentVersion}";
+        UpdateSetting.IsChecked = _settings.CheckForUpdates;
+        CheckForUpdates();
     }
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
@@ -93,6 +99,7 @@ public partial class MainWindow : Window
         _recording = new RecordingSession(project);
         _recording.Log += message => Dispatcher.BeginInvoke(() => FooterText.Text = message);
         ProjectNameText.Text = project.Name;
+        ShowSongSettings();
         RefreshTakes();
         RefreshGuideChoices();
         StatusText.Text = "Project ready. Choose an audio interface to record.";
@@ -194,6 +201,24 @@ public partial class MainWindow : Window
         if (OutputChannelsBox.SelectedItem is int outputs) _project.OutputChannels = outputs;
     }
 
+    private void ShowSongSettings()
+    {
+        LengthBox.Text = _project?.DurationSec.ToString("0.##") ?? "";
+        TempoBox.Text = _project?.Bpm.ToString("0.##") ?? "";
+    }
+
+    private void Song_LostFocus(object sender, RoutedEventArgs e) => ApplySongSettings();
+
+    // Keeps the old value if what was typed isn't a sensible number.
+    private void ApplySongSettings()
+    {
+        if (_project == null) return;
+        if (double.TryParse(LengthBox.Text, out double length) && length is >= 5 and <= 1200) _project.DurationSec = length;
+        if (double.TryParse(TempoBox.Text, out double tempo) && tempo is >= 30 and <= 300) _project.Bpm = tempo;
+        ShowSongSettings();
+        DurationText.Text = $"{_project.Takes.Count} take(s) · {_project.DurationSec:0} sec";
+    }
+
     private void Record_Click(object sender, RoutedEventArgs e)
     {
         if (_project == null || _recording == null) return;
@@ -221,7 +246,9 @@ public partial class MainWindow : Window
         take.Index = _project.Takes.IndexOf(take) + 1;
         try
         {
+            ApplySongSettings();
             _recording.Start(driver, take, MetronomeBox.IsChecked == true);
+            HideTip();
             _ = PlayGuideAfterPreRollAsync();
             StatusText.Text = $"Recording {take.Label}.";
             FooterText.Text = "Recording in progress — press Stop when finished.";
@@ -236,6 +263,7 @@ public partial class MainWindow : Window
         try
         {
             _recording.Stop();
+            TipReminder.CountUse(_settings, DateTime.Now);
             GuidePlayer.Pause();
             _project?.Save();
             RefreshTakes(TakesList.SelectedItem as Take);
@@ -244,6 +272,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { ShowError("Could not finish recording", ex); }
         SetButtons();
+        ShowUpdateNote();
     }
 
     private void ChooseGuideVideo_Click(object sender, RoutedEventArgs e)
@@ -403,9 +432,80 @@ public partial class MainWindow : Window
             int result = await Task.Run(() => Exporter.Export(project, dialog.FileName, LogFromWorker));
             if (result != 0) throw new InvalidOperationException($"FFmpeg returned error code {result}. Check that FFmpeg is installed and available on PATH.");
             StatusText.Text = "Export finished.";
+            TipReminder.CountUse(_settings, DateTime.Now);
+            ShowTipIfDue();
         }
         catch (Exception ex) { ShowError("Export failed", ex); }
         finally { SetBusy(false); }
+    }
+
+    // ---- Update note and tip card. Both sit in a corner of the guide video, never together and never while recording.
+
+    private async void CheckForUpdates()
+    {
+        _newVersion = await Task.Run(() => UpdateCheck.RunAsync(_settings, DateTime.Now));
+        ShowUpdateNote();
+    }
+
+    private void ShowUpdateNote()
+    {
+        bool show = _newVersion != null && _settings.CheckForUpdates && !Recording && TipCard.Visibility != Visibility.Visible;
+        if (show) UpdateText.Text = $"Version {_newVersion!.Version} is available";
+        UpdateCard.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowTipIfDue()
+    {
+        if (Recording || !TipReminder.ShouldShow(_settings, DateTime.Now)) return;
+        TipText.Text = TipReminder.Text;
+        TipCard.Visibility = Visibility.Visible;
+        ShowUpdateNote();
+    }
+
+    private void HideTip()
+    {
+        TipCard.Visibility = Visibility.Collapsed;
+        ShowUpdateNote();
+    }
+
+    private void UpdateDownload_Click(object sender, RoutedEventArgs e) => OpenPage(_newVersion!.Url);
+
+    private void UpdateClose_Click(object sender, RoutedEventArgs e)
+    {
+        _newVersion = null; // back the next time the app is opened
+        ShowUpdateNote();
+    }
+
+    private void Tip_Click(object sender, RoutedEventArgs e)
+    {
+        TipReminder.NeverAgain(_settings);
+        HideTip();
+        OpenPage(TipReminder.Link(int.TryParse((sender as Button)?.Tag as string, out int dollars) ? dollars : null));
+    }
+
+    private void TipLater_Click(object sender, RoutedEventArgs e) { TipReminder.MaybeLater(_settings, DateTime.Now); HideTip(); }
+    private void TipNever_Click(object sender, RoutedEventArgs e) { TipReminder.NeverAgain(_settings); HideTip(); }
+    private void Support_Click(object sender, RoutedEventArgs e) => OpenPage(TipReminder.Link());
+    private void ProjectPage_Click(object sender, RoutedEventArgs e) => OpenPage("https://github.com/paulmcevoy75/1ManBand");
+
+    private void UpdateSetting_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.CheckForUpdates = UpdateSetting.IsChecked;
+        _settings.Save();
+        if (_settings.CheckForUpdates) CheckForUpdates(); else ShowUpdateNote();
+    }
+
+    private void OpenPage(string url)
+    {
+        try { UpdateCheck.OpenInBrowser(url); }
+        catch (Exception ex) { FooterText.Text = $"Could not open the web browser: {ex.Message}"; }
+    }
+
+    private void Help_Click(object sender, RoutedEventArgs e)
+    {
+        HelpButton.ContextMenu.PlacementTarget = HelpButton;
+        HelpButton.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        HelpButton.ContextMenu.IsOpen = true;
     }
 
     private void LogFromWorker(string message) => Dispatcher.BeginInvoke(() => FooterText.Text = message);
@@ -424,6 +524,7 @@ public partial class MainWindow : Window
         NewProjectButton.IsEnabled = !recording && !_busy;
         OpenProjectButton.IsEnabled = !recording && !_busy;
         SaveButton.IsEnabled = projectOpen && !_busy;
+        LengthBox.IsEnabled = TempoBox.IsEnabled = projectOpen && !recording && !_busy;
         AddTakeButton.IsEnabled = projectOpen && !recording && !_busy;
         GuideBrowseButton.IsEnabled = !recording && !_busy;
         AttachVideoButton.IsEnabled = projectOpen && !recording && !_busy;

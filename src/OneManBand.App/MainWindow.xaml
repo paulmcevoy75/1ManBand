@@ -15,6 +15,17 @@
         <Button x:Name="NewProjectButton" Content="New project" Click="NewProject_Click"/>
         <Button x:Name="OpenProjectButton" Content="Open project" Click="OpenProject_Click"/>
         <Button x:Name="SaveButton" Content="Save" Click="Save_Click"/>
+        <Button x:Name="HelpButton" Content="Help" Click="Help_Click">
+          <Button.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Support 1ManBand" Click="Support_Click"/>
+              <MenuItem Header="1ManBand on GitHub" Click="ProjectPage_Click"/>
+              <MenuItem x:Name="UpdateSetting" Header="Check for updates once a day" IsCheckable="True" Click="UpdateSetting_Click"/>
+              <Separator/>
+              <MenuItem x:Name="VersionItem" IsEnabled="False"/>
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
       </StackPanel>
     </DockPanel>
     <Border Grid.Row="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,1" Padding="16,8">
@@ -53,6 +64,17 @@
             <ComboBox x:Name="InputChannelsBox" SelectionChanged="ChannelBox_SelectionChanged"/>
             <TextBlock Text="Output channels" Foreground="{StaticResource MutedBrush}"/>
             <ComboBox x:Name="OutputChannelsBox" SelectionChanged="ChannelBox_SelectionChanged"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="Song length (sec)" Foreground="{StaticResource MutedBrush}"/>
+                <TextBox x:Name="LengthBox" LostFocus="Song_LostFocus"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Tempo (BPM)" Foreground="{StaticResource MutedBrush}"/>
+                <TextBox x:Name="TempoBox" LostFocus="Song_LostFocus"/>
+              </StackPanel>
+            </Grid>
             <CheckBox x:Name="MetronomeBox" Content="Play metronome" Margin="0,4,0,12" IsChecked="True"/>
             <TextBlock Text="Guide video (plays during overdub)" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
             <ComboBox x:Name="GuideVideoBox" SelectionChanged="GuideVideoBox_SelectionChanged"/>
@@ -69,6 +91,28 @@
             <TextBlock x:Name="PreviewPlaceholder" Text="Choose a guide video to play during an overdub" Foreground="#FFB9C0C9" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20"/>
             <Border Background="#B0000000" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" CornerRadius="4" Padding="8,4">
               <TextBlock x:Name="GuideLabel" Text="Guide video" FontSize="12" Foreground="White"/>
+            </Border>
+            <Border x:Name="UpdateCard" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Button Content="Download page" Click="UpdateDownload_Click"/>
+                <Button Content="Close" Click="UpdateClose_Click"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="TipCard" Style="{StaticResource Card}" Width="330" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock x:Name="TipText" TextWrapping="Wrap" Margin="3,0,3,8"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Leave a tip" Click="Tip_Click"/>
+                  <Button Content="$5" Tag="5" MinWidth="44" Click="Tip_Click"/>
+                  <Button Content="$10" Tag="10" MinWidth="44" Click="Tip_Click"/>
+                  <Button Content="$20" Tag="20" MinWidth="44" Click="Tip_Click"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Maybe later" Click="TipLater_Click"/>
+                  <Button Content="Don't ask again" Click="TipNever_Click"/>
+                </StackPanel>
+              </StackPanel>
             </Border>
           </Grid>
         </Border>
