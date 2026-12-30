@@ -22,7 +22,7 @@ jobs:
       - name: Self-test
         run: dotnet run --project src/OneManBand.Cli -- self-test
       - name: Build the app
-        run: bash installer/mac/build.sh 0.3.0 ${{ matrix.arch }}
+        run: bash installer/mac/build.sh 0.3.1 ${{ matrix.arch }}
       - name: Open the app and check it
         run: |
           # Homebrew has no ready-made FFmpeg for Intel and would spend over half an hour compiling it.

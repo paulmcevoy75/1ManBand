@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Keeps the builder's own folder names out of the finished program. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/1ManBand/</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
 </Project>

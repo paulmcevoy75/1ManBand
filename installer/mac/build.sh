@@ -2,7 +2,7 @@
 # Run on a Mac: installer/mac/build.sh <version> <arm64|x64>
 # Builds installer/mac/bin/1ManBand-<version>-mac-<chip>.dmg
 set -euo pipefail
-version="${1:-0.3.0}"
+version="${1:-0.3.1}"
 arch="${2:-arm64}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."

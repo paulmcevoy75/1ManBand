@@ -79,3 +79,6 @@ plays a guide video, syncs phone video using a tone, and exports split-screen vi
 ## 0.3.0
 - Daily update check, tip card and a Help menu, on Windows and Mac.
 - Song length and tempo can now be set in the Windows window too.
+
+## 0.3.1
+- Builds no longer contain the folder path of the computer they were built on.

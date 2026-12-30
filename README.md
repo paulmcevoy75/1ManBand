@@ -22,14 +22,14 @@ DAW live routing and individual-track export are future features.
 
 The Mac app (`src/OneManBand.Mac`) shares the recording, sync and export code with Windows and has its own window. It records through Core Audio, so it works with built-in or USB devices, needs no ASIO driver, and corrects for the sound delay the devices report. It has not yet been tried with a real performance.
 
-Build it on a Mac with `bash installer/mac/build.sh 0.3.0 arm64` (use `x64` for Intel Macs), then open the `.dmg` in `installer/mac/bin` and drag 1ManBand to Applications. FFmpeg is needed for video: `brew install ffmpeg`. On Intel Macs Homebrew may compile it from scratch, which can take over an hour; a ready-made `ffmpeg` placed in `/usr/local/bin` also works.
+Build it on a Mac with `bash installer/mac/build.sh 0.3.1 arm64` (use `x64` for Intel Macs), then open the `.dmg` in `installer/mac/bin` and drag 1ManBand to Applications. FFmpeg is needed for video: `brew install ffmpeg`. On Intel Macs Homebrew may compile it from scratch, which can take over an hour; a ready-made `ffmpeg` placed in `/usr/local/bin` also works.
 
 The app is not signed with an Apple developer account, so macOS blocks it the first time. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. Allow microphone access when asked, or recordings will be silent.
 
 ## Build the Windows installer
 
 ```text
-powershell -ExecutionPolicy Bypass -File installer/windows/build.ps1 -Version 0.3.0
+powershell -ExecutionPolicy Bypass -File installer/windows/build.ps1 -Version 0.3.1
 ```
 
 The `.msi` appears in `installer/windows/bin`. It installs for the current user and needs no administrator password.

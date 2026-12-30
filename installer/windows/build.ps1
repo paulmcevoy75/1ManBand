@@ -1,5 +1,5 @@
 # Publishes the app and builds installer/windows/bin/1ManBand-<version>.msi
-param([string]$Version = "0.3.0")
+param([string]$Version = "0.3.1")
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\..\.."
 # The installer tool fails on very long paths, so work in a short temporary folder.
